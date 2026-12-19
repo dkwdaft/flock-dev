@@ -53,6 +53,7 @@ export function pictogramRows(
     emoji = PICTOGRAM_NONE,
     colours = PIE_DEFAULT_COLOURS,
     material = PICTOGRAM_NONE,
+    zero = false,
   } = {}
 ) {
   const columns = Array.isArray(table?.columns) ? table.columns.map(String) : [];
@@ -73,7 +74,7 @@ export function pictogramRows(
     const label = String(raw ?? '').trim();
     if (label === '') continue;
     const value = counting ? 1 : sizeOf(row[sizeAt]);
-    if (!Number.isFinite(value) || value <= 0) continue;
+    if (!Number.isFinite(value) || value < 0 || (value === 0 && !zero)) continue;
     const entry = byLabel.get(label);
     if (entry) {
       entry.value += value;

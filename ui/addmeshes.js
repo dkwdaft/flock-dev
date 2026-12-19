@@ -20,6 +20,7 @@ import {
   mapSourceFromBlock,
   readLineFromBlock,
   readPictogramFromBlock,
+  readBarChartFromBlock,
   readPieFromBlock,
   collectionRotation,
 } from './blockmesh.js';
@@ -60,6 +61,7 @@ export function createMeshOnCanvas(block) {
     'create_line',
     'create_pie_chart',
     'create_pictogram',
+    'create_bar_chart',
     'create_donut',
     'create_ring',
     'create_plane',
@@ -750,6 +752,13 @@ function createShapeInternal(block) {
     case 'create_pictogram':
       newMesh = flock.createPictogram(`pictogram__${block.id}`, {
         ...readPictogramFromBlock(block),
+        position: [position.x, position.y, position.z],
+      });
+      break;
+
+    case 'create_bar_chart':
+      newMesh = flock.createBarChart(`bar__${block.id}`, {
+        ...readBarChartFromBlock(block),
         position: [position.x, position.y, position.z],
       });
       break;

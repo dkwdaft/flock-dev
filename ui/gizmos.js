@@ -3109,6 +3109,7 @@ function scaleMemberSizeInputs(block, factor, { mesh = null, suppress = null } =
       mul(block, 'THICKNESS');
       break;
     case 'create_pictogram':
+    case 'create_bar_chart':
       mul(block, 'SIZE');
       break;
     case 'create_donut':
@@ -3585,7 +3586,8 @@ function writeScaleBlock(mesh, originalBottomY) {
         setNumberInputs(block, { RADIUS: Math.max(w, h) / 2, THICKNESS: d });
         break;
 
-      case 'create_pictogram': {
+      case 'create_pictogram':
+      case 'create_bar_chart': {
         const grown = Math.max(Math.abs(mesh.scaling.x), Math.abs(mesh.scaling.y));
         setNumberInputs(block, { SIZE: (getNumberInput(block, 'SIZE') || 1) * grown });
         break;

@@ -838,6 +838,49 @@ export const cases = {
       { name: 'Travel', id: 'v_Travel', type: 'Table' },
     ],
   },
+  bar_chart: {
+    ...project(
+      ['bar'],
+      [
+        start(
+          {
+            type: 'table_create',
+            fields: { VAR: { id: 'v_Votes' } },
+            extraState: { columns: ['Pet', 'Count'] },
+          },
+          {
+            type: 'table_add_row',
+            fields: { TABLE: { id: 'v_Votes' }, POSITION: 'END' },
+            inputs: { VALUES: list(txt('Cat'), num(3)) },
+          },
+          {
+            type: 'table_add_row',
+            fields: { TABLE: { id: 'v_Votes' }, POSITION: 'END' },
+            inputs: { VALUES: list(txt('Dog'), num(1)) },
+          },
+          {
+            type: 'create_bar_chart',
+            fields: {
+              ID_VAR: varRef('bar'),
+              TABLE: { id: 'v_Votes' },
+              LABELS: 'Pet',
+              SIZES: 'Count',
+              COLOURS: '__default__',
+              MATERIAL: '__none__',
+              LAYOUT: 'ROW',
+              SCALE_MODE: 'UNIT',
+              NUMBERS: 'TRUE',
+            },
+            inputs: { SCALE: num(2), SIZE: num(1), X: num(0), Y: num(1), Z: num(2) },
+          }
+        ),
+      ]
+    ),
+    variables: [
+      { name: 'bar', id: 'v_bar' },
+      { name: 'Votes', id: 'v_Votes', type: 'Table' },
+    ],
+  },
   board_screen: {
     ...project(
       ['board'],

@@ -105,6 +105,12 @@ const ALL_EXAMPLES = [
     feature: 'dataScience',
   },
   {
+    i18nKey: 'bird_survey',
+    file: 'examples/bird_survey.flock',
+    category: 'data',
+    feature: 'dataScience',
+  },
+  {
     i18nKey: 'tree_heights',
     file: 'examples/tree_heights.flock',
     category: 'data',

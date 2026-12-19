@@ -7,6 +7,7 @@ import { isFeatureEnabled } from './main/features.js';
 import { translate } from './main/translation.js';
 import { pieColumnDefaults } from './api/piegeometry.js';
 import { pictogramColumnDefaults } from './api/pictogramgeometry.js';
+import { barColumnDefaults } from './api/bargeometry.js';
 import { copyColumnDefaults } from './api/copies.js';
 import { showVariableShadows } from './blocks/monitorOptions.js';
 
@@ -4698,6 +4699,19 @@ export function tableFlyoutBlocks(
       fields: { TABLE, LAYOUT: 'ROW', ...pictogramColumnDefaults(specs) },
       inputs: {
         EACH: numberShadow(1),
+        SIZE: numberShadow(1),
+        X: numberShadow(0),
+        Y: numberShadow(0),
+        Z: numberShadow(0),
+      },
+    },
+    {
+      kind: 'block',
+      type: 'create_bar_chart',
+      keyword: 'bar',
+      fields: { TABLE, LAYOUT: 'STACK', SCALE_MODE: 'AUTO', ...barColumnDefaults(specs) },
+      inputs: {
+        SCALE: numberShadow(1),
         SIZE: numberShadow(1),
         X: numberShadow(0),
         Y: numberShadow(0),

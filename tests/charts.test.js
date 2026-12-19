@@ -993,4 +993,152 @@ export function runChartsTests(flock) {
       expect(() => flock.prepareUserCode(code)).not.to.throw();
     });
   });
+
+  describe('Bar charts @charts', function () {
+    this.timeout(20000);
+    let made;
+
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 250));
+    const parts = (mesh, kind) =>
+      mesh
+        .getChildMeshes(false)
+        .filter((child) => child.metadata?.barLabel && new RegExp(`_${kind}\\d+$`).test(child.name));
+    const twinRows = (mesh) =>
+      [...document.querySelectorAll(`[data-flock-twin="bar:${mesh.uniqueId}"] tbody tr`)].map(
+        (row) => [...row.querySelectorAll('td')].map((cell) => cell.textContent)
+      );
+    const box = (mesh) => {
+      mesh.computeWorldMatrix(true);
+      mesh.refreshBoundingInfo();
+      return mesh.getBoundingInfo().boundingBox;
+    };
+    const bar = (options) => {
+      const name = flock.createBarChart(`bar${made.length}`, {
+        table: 'Votes',
+        labels: 'Pet',
+        sizes: 'Count',
+        position: [0, 0, 0],
+        ...options,
+      });
+      const mesh = flock.scene.getMeshByName(name);
+      made.push(mesh);
+      return mesh;
+    };
+
+    beforeEach(function () {
+      made = [];
+      flock.tables = new Map();
+      flock.createTable('Votes', ['Pet', 'Count'], []);
+      flock.addTableRow('Votes', ['Cat', 3]);
+      flock.addTableRow('Votes', ['Dog', 1.5]);
+    });
+
+    afterEach(function () {
+      for (const mesh of made) if (!mesh.isDisposed()) flock.disposeMesh(mesh);
+    });
+
+    it('builds one mesh with a bar, a label and a scale', function () {
+      const mesh = bar();
+      expect(flock.isBarChart(mesh)).to.equal(true);
+      expect(flock.isPictogram(mesh)).to.equal(false);
+      expect(parts(mesh, 'label')).to.have.length(2);
+      expect(parts(mesh, 'number')).to.have.length(4);
+      expect(mesh.material.subMaterials).to.have.length(2);
+      expect(twinRows(mesh)).to.deep.equal([
+        ['Cat', '3'],
+        ['Dog', '1.5'],
+      ]);
+    });
+
+    it('stands upright on its base, centred on the given position', function () {
+      const bounds = box(bar());
+      expect(bounds.minimumWorld.y).to.be.closeTo(0, 1e-6);
+      expect(bounds.maximumWorld.y).to.be.closeTo(5, 1e-6);
+      expect(bounds.minimumWorld.x + bounds.maximumWorld.x).to.be.closeTo(0, 1e-6);
+    });
+
+    it('uses a fixed scale so charts can be compared', function () {
+      expect(box(bar({ scale: 0.5 })).maximumWorld.y).to.be.closeTo(6, 1e-6);
+    });
+
+    it('lies sideways in a row with the scale above', function () {
+      const mesh = bar({ layout: 'ROW' });
+      const bounds = box(mesh);
+      expect(bounds.maximumWorld.x - bounds.minimumWorld.x).to.be.closeTo(5, 1e-6);
+      const top = bounds.maximum.y;
+      expect(parts(mesh, 'number').every((plane) => plane.parent.position.y > top)).to.equal(true);
+    });
+
+    it('grows when the table changes', async function () {
+      const mesh = bar();
+      flock.addTableRow('Votes', ['Fish', 6]);
+      await settle();
+      expect(parts(mesh, 'label')).to.have.length(3);
+      expect(box(mesh).maximumWorld.y).to.be.closeTo(5, 1e-6);
+      expect(twinRows(mesh).map((row) => row[0])).to.deep.equal(['Cat', 'Dog', 'Fish']);
+    });
+
+    it('leaves the numbers out when asked', function () {
+      expect(parts(bar({ numbers: false }), 'number')).to.have.length(0);
+    });
+
+    it('paints default colours, or keeps colours set by code', async function () {
+      const mesh = bar();
+      const colours = () =>
+        mesh.material.subMaterials.map((m) =>
+          (m.diffuseColor ?? m.albedoColor).toHexString().toLowerCase()
+        );
+      expect(colours()).to.deep.equal(PIE_PALETTE.slice(0, 2));
+      flock.changeColorMesh(mesh, '#00ff00');
+      flock.addTableRow('Votes', ['Fish', 2]);
+      await settle();
+      expect(colours()).to.deep.equal(['#00ff00', '#00ff00', '#00ff00']);
+    });
+
+    it('updates its table of values when only zero amounts change', async function () {
+      flock.createTable('Zeros', ['Pet', 'Count'], []);
+      flock.addTableRow('Zeros', ['Fish', 0]);
+      const mesh = bar({ table: 'Zeros' });
+      expect(twinRows(mesh)).to.deep.equal([['Fish', '0']]);
+      flock.addTableRow('Zeros', ['Cat', 0]);
+      await settle();
+      expect(twinRows(mesh)).to.deep.equal([
+        ['Fish', '0'],
+        ['Cat', '0'],
+      ]);
+    });
+
+    it('shows one white block when there is nothing to chart', function () {
+      const mesh = bar({ labels: 'Missing' });
+      const bounds = box(mesh);
+      expect(bounds.maximumWorld.y - bounds.minimumWorld.y).to.be.closeTo(1, 1e-6);
+      expect(parts(mesh, 'label')).to.have.length(0);
+    });
+
+    it('generates a bar chart for the table and columns in the block', function () {
+      if (!Blockly.Blocks.create_bar_chart) defineTableBlocks();
+      const fields = {
+        ID_VAR: { name: 'bar' },
+        TABLE: { name: 'Votes' },
+        LABELS: 'Pet',
+        SIZES: 'Count',
+        COLOURS: PIE_DEFAULT_COLOURS,
+        MATERIAL: PICTOGRAM_NONE,
+        LAYOUT: 'ROW',
+        NUMBERS: 'FALSE',
+      };
+      const inputs = { SCALE: number(2), SIZE: number(1.5), X: number(1), Y: number(2), Z: number(3) };
+      const auto = compileFlockProject(
+        project({ type: 'create_bar_chart', fields: { ...fields, SCALE_MODE: 'AUTO' }, inputs })
+      );
+      expect(auto).to.match(
+        /bar = createBarChart\("bar__[^"]+", \{ table: Votes, labels: "Pet", sizes: "Count", colours: "__default__", material: "__none__", layout: "ROW", numbers: false, size: 1\.5, position: \[1, 2, 3\]/
+      );
+      const fixed = compileFlockProject(
+        project({ type: 'create_bar_chart', fields: { ...fields, SCALE_MODE: 'UNIT' }, inputs })
+      );
+      expect(fixed).to.match(/layout: "ROW", scale: 2, numbers: false/);
+      expect(() => flock.prepareUserCode(fixed)).not.to.throw();
+    });
+  });
 }

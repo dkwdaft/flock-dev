@@ -407,6 +407,8 @@ export default {
     'añadir pictograma %1 que muestra %2 etiquetas: %3 cantidad: %4 cada icono: %5 \ndisposición: %15 forma: %6 emoji: %7 color: %8 material: %9 números: %16 \ntamaño: %10 %14 x: %11 y: %12 z: %13', // ai
   create_pie_chart:
     'añadir gráfico circular %1 que muestra %2 etiquetas: %3 cantidad: %4 colores: %5 \nradio: %6 grosor: %7 %11 x: %8 y: %9 z: %10', // ai
+  create_bar_chart:
+    'añadir gráfico de barras %1 que muestra %2 etiquetas: %3 cantidad: %4 colores: %5 material: %6 \ndisposición: %7 escala: %8 %9 %10 números: %11 \ntamaño: %12 %16 x: %13 y: %14 z: %15', // ai
   table_add_row: 'añadir fila a %1 %2 %3 %4 %5', // ai
   table_add_row_end_option: 'al final', // ai
   table_add_row_at_option: 'en la fila', // ai
@@ -1322,6 +1324,7 @@ export default {
   letter_frequency_ui: 'Frecuencia de letras', // ai
   tree_heights_ui: 'Altura de los árboles', // ai
   how_i_get_to_school_ui: 'Cómo voy a la escuela', // ai
+  bird_survey_ui: 'Censo de aves', // ai
   reaction_time_ui: 'Prueba de tiempo de reacción', // ai
   hut_builder_ui: 'Constructor de cabañas', // ai
   tally_counting_ui: 'Contar con palotes', // ai
@@ -1536,6 +1539,8 @@ export default {
     'Añade un pictograma 3D de una tabla. Cada etiqueta tiene una fila de iconos, uno por cada cantidad de "cada icono". Los iconos pueden mostrar un emoji, un color y un material de columnas. Cambia cuando cambia la tabla.', // ai
   pictogram_shape_cube: 'cubo', // ai
   pictogram_shape_disc: 'disco', // ai
+  create_bar_chart_tooltip:
+    'Añade un gráfico de barras 3D de una tabla. Cada etiqueta tiene una barra. Su longitud es la cantidad de una columna de números o de contar filas. Pon una escala para comparar gráficos. Cambia cuando cambia la tabla.', // ai
   table_from_tooltip:
     'Una copia de otra tabla, hecha de nuevo cada vez que empieza el proyecto. Los pasos de dentro cambian la copia, nunca el original. No se guarda nada de ella.', // ai
   table_create_tooltip:
@@ -1766,6 +1771,7 @@ export default {
   table_display_board: 'Tablero', // ai
   table_display_pie_chart: 'Gráfico circular', // ai
   table_display_pictogram: 'Pictograma', // ai
+  table_display_bar_chart: 'Gráfico de barras', // ai
   table_display_collection: 'Colección', // ai
   table_editor_sort: 'Ordenar por %1, %2', // ai
   table_editor_sort_column: 'Ordenar por una columna', // ai

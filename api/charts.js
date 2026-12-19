@@ -23,6 +23,8 @@ import {
   pictogramLayout,
   pictogramRows,
 } from './pictogramgeometry.js';
+import { BAR_LAYOUTS, BAR_SIZE, barLayout, barRows } from './bargeometry.js';
+import { copyScale } from './copies.js';
 import { TEXTURE_TILE_SIZE } from '../config.js';
 import {
   registerUITable,
@@ -368,7 +370,7 @@ function addPictogramLabel(pic, name, text, place) {
     { text },
     {
       parent: pic.mesh,
-      metadata: { pictogramLabel: true },
+      metadata: { [pic.labelTag ?? 'pictogramLabel']: true },
     }
   );
   return Object.assign(label, { place });
@@ -546,7 +548,7 @@ function applyPictogramLook(pic, colorInput) {
   if (!colours && !described) return false;
   pic.override = colours ?? colorInput;
   pic.builtKey = null;
-  buildPictogram(pic);
+  pic.rebuild();
   return true;
 }
 
@@ -564,6 +566,95 @@ function readPictogramOptions(pic, options) {
   if ('numbers' in options) pic.numbers = options.numbers !== false;
 }
 
+const barArrangement = (layout) => {
+  const upper = String(layout ?? '').toUpperCase();
+  return BAR_LAYOUTS.includes(upper) ? upper : 'STACK';
+};
+
+function buildBarChart(bar) {
+  const { BABYLON } = flock;
+  const found = barRows(pieData(bar), {
+    labels: bar.labelColumn,
+    sizes: bar.sizes,
+    colours: bar.colours,
+    material: bar.material,
+  });
+  const drawn = found.some((row) => row.value > 0);
+  const rows = drawn ? found : [emptyRow()];
+  const key = JSON.stringify([
+    bar.table,
+    found.map((row) => [row.label, row.value, row.colour, row.material, row.ticked]),
+    bar.arrangement,
+    bar.scale,
+    bar.size,
+    bar.numbers,
+    bar.override,
+  ]);
+  if (key === bar.builtKey) return;
+  bar.builtKey = key;
+
+  const layout = barLayout(rows, {
+    size: bar.size,
+    layout: bar.arrangement,
+    scale: drawn ? bar.scale : 1 / bar.size,
+    numbers: bar.numbers && drawn,
+  });
+  const geometry = pictogramGeometry(layout, {
+    shape: 'cube',
+    size: bar.size,
+    bodies: rows.map(() => true),
+  });
+  const vertexData = new BABYLON.VertexData();
+  vertexData.positions = geometry.positions;
+  vertexData.normals = geometry.normals;
+  vertexData.uvs = geometry.uvs;
+  vertexData.indices = geometry.indices;
+  vertexData.applyToMesh(bar.mesh, true);
+
+  bar.multi.subMaterials = geometry.groups.map((group) =>
+    lookMaterial(bar, rows[group.row], group.row)
+  );
+  bar.mesh.releaseSubMeshes();
+  const vertices = geometry.positions.length / 3;
+  geometry.groups.forEach(
+    (group, i) => new BABYLON.SubMesh(i, 0, vertices, group.start, group.count, bar.mesh)
+  );
+  bar.mesh.refreshBoundingInfo();
+  bar.rows = found;
+  bar.rowIndex = geometry.rowIndex;
+  bar.layout = layout;
+
+  clearLabels(bar);
+  bar.labelParts = drawn
+    ? [
+        ...found.map((row, i) =>
+          addPictogramLabel(bar, `label${i}`, shortLabel(rowName(row)), layout.labels[i])
+        ),
+        ...layout.numbers.map((place, i) =>
+          addPictogramLabel(bar, `number${i}`, amountText(place.value), place)
+        ),
+      ]
+    : [];
+  sizeRowLabels(bar);
+  updatePictogramTwin(bar, found);
+
+  const bounds = boundsKey(bar.mesh);
+  if (bar.bounds !== undefined && bar.bounds !== bounds) flock.updatePhysics?.(bar.mesh);
+  bar.bounds = bounds;
+}
+
+function readBarChartOptions(bar, options) {
+  if ('table' in options) bar.table = String(options.table ?? '');
+  if ('labels' in options) bar.labelColumn = String(options.labels ?? '');
+  if ('sizes' in options) bar.sizes = String(options.sizes ?? PIE_COUNT_ROWS);
+  if ('colours' in options) bar.colours = String(options.colours ?? PIE_DEFAULT_COLOURS);
+  if ('material' in options) bar.material = String(options.material ?? PICTOGRAM_NONE);
+  if ('layout' in options) bar.arrangement = barArrangement(options.layout);
+  if ('scale' in options) bar.scale = copyScale(options.scale);
+  if ('size' in options) bar.size = size(options.size, BAR_SIZE);
+  if ('numbers' in options) bar.numbers = options.numbers !== false;
+}
+
 export const flockCharts = {
   isPieChart(mesh) {
     return charts.get(mesh)?.kind === 'pie';
@@ -573,9 +664,15 @@ export const flockCharts = {
     return charts.get(mesh)?.kind === 'pictogram';
   },
 
+  isBarChart(mesh) {
+    return charts.get(mesh)?.kind === 'bar';
+  },
+
   _applyPieColours(mesh, colorInput) {
     const chart = charts.get(mesh);
-    if (chart?.kind === 'pictogram') return applyPictogramLook(chart, colorInput);
+    if (chart?.kind === 'pictogram' || chart?.kind === 'bar') {
+      return applyPictogramLook(chart, colorInput);
+    }
     const pie = chart;
     if (!pie) return false;
     const colours = pieColourList(colorInput);
@@ -607,6 +704,108 @@ export const flockCharts = {
     readPictogramOptions(pic, options);
     followTable(pic);
     buildPictogram(pic);
+  },
+
+  setBarChartShape(mesh, options = {}) {
+    const bar = charts.get(mesh);
+    if (bar?.kind !== 'bar') return;
+    readBarChartOptions(bar, options);
+    followTable(bar);
+    buildBarChart(bar);
+  },
+
+  createBarChart(
+    barId,
+    {
+      table = '',
+      labels = '',
+      sizes = PIE_COUNT_ROWS,
+      colours = PIE_DEFAULT_COLOURS,
+      material = PICTOGRAM_NONE,
+      layout = 'STACK',
+      scale = null,
+      numbers = true,
+      size: barSize = BAR_SIZE,
+      position = [0, 0, 0],
+      rotation = null,
+      callback = null,
+      hasDo = false,
+    } = {}
+  ) {
+    const parsed = flock._parseObjectId(barId, 'createBarChart');
+    if (!parsed) return null;
+    const { BABYLON, scene } = flock;
+
+    let blockKey;
+    [barId, blockKey] = parsed;
+    const groupName = barId;
+    barId = flock._reserveName(barId);
+
+    if (flock.maxMeshesReached()) return null;
+    flock._recycleOldestByKey(blockKey);
+
+    const mesh = new BABYLON.Mesh(barId, scene);
+    mesh.metadata = { barChart: true };
+    const multi = new BABYLON.MultiMaterial(`${barId}_materials`, scene);
+    const bar = {
+      kind: 'bar',
+      mesh,
+      multi,
+      shape: 'cube',
+      labelTag: 'barLabel',
+      labelParts: [],
+      rows: [],
+      rowIndex: [],
+      override: null,
+      twinId: `bar:${mesh.uniqueId}`,
+      isShown: () => flock._isShown(mesh),
+      setShown: (shown) => flock._setShown(mesh, shown),
+    };
+    readBarChartOptions(bar, {
+      table,
+      labels,
+      sizes,
+      colours,
+      material,
+      layout,
+      scale,
+      numbers,
+      size: barSize,
+    });
+    bar.rebuild = () => buildBarChart(bar);
+    charts.set(mesh, bar);
+    buildBarChart(bar);
+    bar.sizer = scene.onBeforeRenderObservable.add(() => sizeRowLabels(bar));
+
+    flock.initializeMesh(mesh, position, null, 'BarChart', 1, false, { rotation });
+    mesh.material = multi;
+
+    mesh.metadata.blockKey = blockKey;
+    mesh.metadata.sectionOwner = flock._currentSection;
+    mesh.metadata.sharedMaterial = false;
+    mesh.metadata.sharedGeometry = false;
+
+    flock.deferBody(mesh, (target) =>
+      flock.applyPhysics(target, new BABYLON.PhysicsShapeConvexHull(target, scene))
+    );
+    mesh.metadata.physicsShapeType = 'CONVEX_HULL';
+
+    stopObserving ??= observeTables(tableChanged);
+    const enabledObserver = mesh.onEnabledStateChangedObservable.add((enabled) =>
+      setUIControlHidden(bar.twinId, !enabled)
+    );
+    bar.cleanup = () => mesh.onEnabledStateChangedObservable.remove(enabledObserver);
+    mesh.onDisposeObservable.add(() => removeChart(bar));
+    setUIControlHidden(bar.twinId, !mesh.isEnabled());
+    whenFontReady(bar);
+
+    flock._awaitDo(mesh, hasDo);
+    followTable(bar);
+    flock.announceMeshReady(mesh.name, groupName);
+    flock._registerInstance(blockKey, mesh.name, mesh);
+
+    if (callback) requestAnimationFrame(() => callback());
+    return mesh.name;
   },
 
   createPictogram(

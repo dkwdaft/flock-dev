@@ -28,6 +28,7 @@ import {
   PICTOGRAM_SHAPES,
   pictogramColumnDefaults,
 } from '../api/pictogramgeometry.js';
+import { BAR_LAYOUTS, barColumnDefaults } from '../api/bargeometry.js';
 import { NO_LINK, TABLE_COPIES_TYPE, copyColumnDefaults } from '../api/copies.js';
 import { isProjectLoading } from '../main/projectLoading.js';
 import {
@@ -345,6 +346,8 @@ export const PIE_CHART_TYPE = 'create_pie_chart';
 const PIE_COLUMN_FIELDS = ['LABELS', 'SIZES', 'COLOURS'];
 export const PICTOGRAM_TYPE = 'create_pictogram';
 const PICTOGRAM_COLUMN_FIELDS = ['LABELS', 'SIZES', 'EMOJI', 'COLOURS', 'MATERIAL'];
+export const BAR_CHART_TYPE = 'create_bar_chart';
+const BAR_COLUMN_FIELDS = ['LABELS', 'SIZES', 'COLOURS', 'MATERIAL'];
 const COPY_COLUMN_FIELDS = [
   'WIDTH',
   'HEIGHT',
@@ -359,6 +362,7 @@ const COPY_COLUMN_FIELDS = [
 const CHART_COLUMN_FIELDS = {
   [PIE_CHART_TYPE]: PIE_COLUMN_FIELDS,
   [PICTOGRAM_TYPE]: PICTOGRAM_COLUMN_FIELDS,
+  [BAR_CHART_TYPE]: BAR_COLUMN_FIELDS,
   [TABLE_COPIES_TYPE]: COPY_COLUMN_FIELDS,
 };
 
@@ -426,18 +430,19 @@ export function clearAxisLinksForVolume(block, event) {
   }
 }
 
-function fillPieColumns(block) {
+function fillChartColumns(block, defaultsFor, fields, specials) {
   const workspace = block.isInFlyout ? block.workspace.targetWorkspace : block.workspace;
   const { columns, specs } = tableColumnInfo(workspace, block.getField('TABLE')?.getText());
   if (!columns.length) return;
-  const defaults = pieColumnDefaults(columns.map((name) => specs.get(name) ?? { name }));
-  const special = { SIZES: PIE_COUNT_ROWS, COLOURS: PIE_DEFAULT_COLOURS };
-  for (const name of PIE_COLUMN_FIELDS) {
+  const defaults = defaultsFor(columns.map((name) => specs.get(name) ?? { name }));
+  for (const name of fields) {
     const value = block.getFieldValue(name);
-    if (value === special[name] || columns.includes(value)) continue;
+    if (specials[name]?.includes(value) || columns.includes(value)) continue;
     block.setFieldValue(defaults[name], name);
   }
 }
+
+const PIE_SPECIALS = { SIZES: [PIE_COUNT_ROWS], COLOURS: [PIE_DEFAULT_COLOURS] };
 
 const PICTOGRAM_SPECIALS = {
   SIZES: [PIE_COUNT_ROWS],
@@ -446,19 +451,19 @@ const PICTOGRAM_SPECIALS = {
   MATERIAL: [PICTOGRAM_NONE],
 };
 
-function fillPictogramColumns(block) {
-  const workspace = block.isInFlyout ? block.workspace.targetWorkspace : block.workspace;
-  const { columns, specs } = tableColumnInfo(workspace, block.getField('TABLE')?.getText());
-  if (!columns.length) return;
-  const defaults = pictogramColumnDefaults(columns.map((name) => specs.get(name) ?? { name }));
-  for (const name of PICTOGRAM_COLUMN_FIELDS) {
-    const value = block.getFieldValue(name);
-    if (PICTOGRAM_SPECIALS[name]?.includes(value) || columns.includes(value)) continue;
-    block.setFieldValue(defaults[name], name);
-  }
-}
+const CHART_FILLS = {
+  [PIE_CHART_TYPE]: [pieColumnDefaults, PIE_COLUMN_FIELDS, PIE_SPECIALS, 'pie'],
+  [PICTOGRAM_TYPE]: [
+    pictogramColumnDefaults,
+    PICTOGRAM_COLUMN_FIELDS,
+    PICTOGRAM_SPECIALS,
+    'pictogram',
+  ],
+  [BAR_CHART_TYPE]: [barColumnDefaults, BAR_COLUMN_FIELDS, PICTOGRAM_SPECIALS, 'bar'],
+};
 
-function handlePictogramEvent(block, event) {
+function handleChartEvent(block, event) {
+  const [defaultsFor, fields, specials, prefix] = CHART_FILLS[block.type];
   const tableChanged =
     event.type === Blockly.Events.BLOCK_CHANGE &&
     event.blockId === block.id &&
@@ -468,30 +473,12 @@ function handlePictogramEvent(block, event) {
     const previousGroup = Blockly.Events.getGroup();
     Blockly.Events.setGroup(event.group || true);
     try {
-      fillPictogramColumns(block);
+      fillChartColumns(block, defaultsFor, fields, specials);
     } finally {
       Blockly.Events.setGroup(previousGroup || false);
     }
   }
-  handleBlockChange(block, event, 'pictogram');
-}
-
-function handlePieChartEvent(block, event) {
-  const tableChanged =
-    event.type === Blockly.Events.BLOCK_CHANGE &&
-    event.blockId === block.id &&
-    event.element === 'field' &&
-    event.name === 'TABLE';
-  if (tableChanged && event.recordUndo && !isProjectLoading()) {
-    const previousGroup = Blockly.Events.getGroup();
-    Blockly.Events.setGroup(event.group || true);
-    try {
-      fillPieColumns(block);
-    } finally {
-      Blockly.Events.setGroup(previousGroup || false);
-    }
-  }
-  handleBlockChange(block, event, 'pie');
+  handleBlockChange(block, event, prefix);
 }
 
 const COLUMN_WARNING = 'table-column';
@@ -971,7 +958,7 @@ export function defineTableBlocks() {
       nextStatement: null,
     }),
     function () {
-      registerBlockHandler(this, (changeEvent) => handlePieChartEvent(this, changeEvent));
+      registerBlockHandler(this, (changeEvent) => handleChartEvent(this, changeEvent));
       addDoMutatorWithToggleBehavior(this);
       addInitialTransformRows(this);
     }
@@ -1027,7 +1014,66 @@ export function defineTableBlocks() {
       nextStatement: null,
     }),
     function () {
-      registerBlockHandler(this, (changeEvent) => handlePictogramEvent(this, changeEvent));
+      registerBlockHandler(this, (changeEvent) => handleChartEvent(this, changeEvent));
+      addDoMutatorWithToggleBehavior(this);
+      addInitialTransformRows(this);
+    }
+  );
+
+  defineTableBlock(
+    BAR_CHART_TYPE,
+    (block) => ({
+      args0: [
+        { type: 'field_variable', name: 'ID_VAR', variable: nextVariableName(block, 'bar') },
+        tableField(),
+        { type: CHART_COLUMN_FIELD, name: 'LABELS' },
+        {
+          type: CHART_COLUMN_FIELD,
+          name: 'SIZES',
+          special: { value: PIE_COUNT_ROWS, label: 'pie_count_rows' },
+        },
+        {
+          type: CHART_COLUMN_FIELD,
+          name: 'COLOURS',
+          value: PIE_DEFAULT_COLOURS,
+          special: [
+            { value: PIE_DEFAULT_COLOURS, label: 'pie_default_colours', first: true },
+            noLink,
+          ],
+        },
+        { type: CHART_COLUMN_FIELD, name: 'MATERIAL', value: PICTOGRAM_NONE, special: noLink },
+        {
+          type: 'field_dropdown',
+          name: 'LAYOUT',
+          options: BAR_LAYOUTS.map((layout) => [getOption(`copies_${layout}`), layout]),
+        },
+        {
+          type: 'field_dropdown',
+          name: 'SCALE_MODE',
+          options: ['AUTO', 'UNIT'].map((value) => [getOption(`copies_scale_${value}`), value]),
+        },
+        { type: 'input_dummy', name: 'SCALE_ROW' },
+        { type: 'input_value', name: 'SCALE', check: 'Number' },
+        { type: 'field_checkbox', name: 'NUMBERS', checked: true },
+        { type: 'input_value', name: 'SIZE', check: 'Number' },
+        { type: 'input_value', name: 'X', check: 'Number' },
+        { type: 'input_value', name: 'Y', check: 'Number' },
+        { type: 'input_value', name: 'Z', check: 'Number' },
+        { type: 'field_pick_position', name: 'PICK_POSITION' },
+      ],
+      previousStatement: null,
+      nextStatement: null,
+    }),
+    function () {
+      this.getInput('SCALE').connection.setShadowState({ type: 'math_number', fields: { NUM: 1 } });
+      const showScale = (mode) => {
+        this.getInput('SCALE').setVisible(mode === 'UNIT');
+        if (this.rendered) this.queueRender();
+        return mode;
+      };
+      this.getField('SCALE_MODE').setValidator(showScale);
+      showScale(this.getFieldValue('SCALE_MODE'));
+      registerBlockHandler(this, (changeEvent) => handleChartEvent(this, changeEvent));
       addDoMutatorWithToggleBehavior(this);
       addInitialTransformRows(this);
     }

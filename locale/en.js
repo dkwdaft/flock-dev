@@ -472,6 +472,8 @@ export default {
     'add pictogram %1 showing %2 labels: %3 amount: %4 each icon: %5 \nlayout: %15 shape: %6 emoji: %7 color: %8 material: %9 numbers: %16 \nsize: %10 %14 x: %11 y: %12 z: %13',
   create_pie_chart:
     'add pie chart %1 showing %2 labels: %3 amount: %4 colors: %5 \nradius: %6 thickness: %7 %11 x: %8 y: %9 z: %10',
+  create_bar_chart:
+    'add bar chart %1 showing %2 labels: %3 amount: %4 colors: %5 material: %6 \nlayout: %7 scale: %8 %9 %10 numbers: %11 \nsize: %12 %16 x: %13 y: %14 z: %15',
   table_add_row: 'add row to %1 %2 %3 %4 %5',
   table_add_row_end_option: 'at end',
   table_add_row_at_option: 'at row',
@@ -1438,6 +1440,7 @@ export default {
   letter_frequency_ui: 'Letter frequency',
   tree_heights_ui: 'Tree heights',
   how_i_get_to_school_ui: 'How I get to school',
+  bird_survey_ui: 'Bird survey',
   periodic_discovery_ui: 'Discovering the elements',
   reaction_time_ui: 'Reaction time test',
   hut_builder_ui: 'Hut builder',
@@ -1663,6 +1666,8 @@ export default {
     'Add a 3D pictogram of a table. Each label gets a row of icons, one for each amount in "each icon". Icons can show an emoji, a color and a material from columns. It changes when the table changes.',
   pictogram_shape_cube: 'cube',
   pictogram_shape_disc: 'disc',
+  create_bar_chart_tooltip:
+    'Add a 3D bar chart of a table. Each label gets one bar. Its length is the amount from a number column, or from counting rows. Set a scale to compare charts. It changes when the table changes.',
   table_add_row_tooltip:
     'Add a row at the end of the table, or at a row number. The rows from that number move down by one. Give one value for each column, in column order. The first row is row 1.',
   table_get_value_tooltip: 'The value in one cell of the table. The first row is row 1.',
@@ -1891,6 +1896,7 @@ export default {
   table_display_board: 'Board',
   table_display_pie_chart: 'Pie chart',
   table_display_pictogram: 'Pictogram',
+  table_display_bar_chart: 'Bar chart',
   table_display_collection: 'Collection',
   table_editor_sort: 'Sort by %1, %2',
   table_editor_sort_column: 'Sort by a column',

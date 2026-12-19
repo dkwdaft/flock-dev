@@ -17,6 +17,7 @@ import {
   PIE_THICKNESS,
 } from '../api/piegeometry.js';
 import { PICTOGRAM_EACH, PICTOGRAM_NONE, PICTOGRAM_SIZE } from '../api/pictogramgeometry.js';
+import { BAR_SIZE } from '../api/bargeometry.js';
 
 export function registerTablesGenerators(javascriptGenerator) {
   const value = (block, name, fallback) =>
@@ -101,6 +102,23 @@ export function registerTablesGenerators(javascriptGenerator) {
       `colours: ${field('COLOURS', PIE_DEFAULT_COLOURS)}`,
       `material: ${field('MATERIAL', PICTOGRAM_NONE)}`,
       `size: ${value(block, 'SIZE', String(PICTOGRAM_SIZE))}`,
+      `position: ${getPositionTuple(block)}`,
+    ]);
+  };
+
+  javascriptGenerator.forBlock['create_bar_chart'] = function (block) {
+    const field = (name, fallback) => JSON.stringify(block.getFieldValue(name) ?? fallback);
+    const fixed = block.getFieldValue('SCALE_MODE') === 'UNIT';
+    return createMesh(block, 'BarChart', [
+      `table: ${tableVar(block)}`,
+      `labels: ${field('LABELS', '')}`,
+      `sizes: ${field('SIZES', PIE_COUNT_ROWS)}`,
+      `colours: ${field('COLOURS', PIE_DEFAULT_COLOURS)}`,
+      `material: ${field('MATERIAL', PICTOGRAM_NONE)}`,
+      `layout: ${field('LAYOUT', 'STACK')}`,
+      ...(fixed ? [`scale: ${value(block, 'SCALE', '1')}`] : []),
+      `numbers: ${block.getFieldValue('NUMBERS') !== 'FALSE'}`,
+      `size: ${value(block, 'SIZE', String(BAR_SIZE))}`,
       `position: ${getPositionTuple(block)}`,
     ]);
   };
