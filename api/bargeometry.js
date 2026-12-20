@@ -1,11 +1,11 @@
 import { PIE_COUNT_ROWS, PIE_DEFAULT_COLOURS } from './piegeometry.js';
 import { PICTOGRAM_NONE, pictogramRows, ROW_STEP } from './pictogramgeometry.js';
+import { MAX_DATA_LENGTH } from '../config.js';
 
 export const BAR_LAYOUTS = ['STACK', 'ROW'];
 export const BAR_SIZE = 1;
 export const BAR_LENGTH = 5;
 export const BAR_TICKS = 5;
-export const MAX_BAR_LENGTH = 10000;
 
 const NICE_STEPS = [1, 2, 2.5, 5];
 const EPSILON = 1e-9;
@@ -57,7 +57,7 @@ export function barLayout(
   const count = rows.length;
   const stack = layout !== 'ROW';
   const largest = Math.max(0, ...rows.map((row) => row.value));
-  const fits = Number.isFinite(scale) && scale > 0 && largest / scale <= MAX_BAR_LENGTH;
+  const fits = Number.isFinite(scale) && scale > 0 && largest / scale <= MAX_DATA_LENGTH;
   const per = fits ? scale : largest / (BAR_LENGTH * size) || 1;
   const icons = [];
   const labels = [];

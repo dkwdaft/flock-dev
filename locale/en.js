@@ -465,7 +465,7 @@ export default {
   create_copies:
     'add collection %1 from %2 count: %3 \nlayout: %4 spacing: %5 per row: %6 \neach: %7 number: %8 %9',
   create_table_copies:
-    'add collection %1 from %2 rows of %3 \nlayout: %4 spacing: %5 per row: %6 \nvolume: %10 width: %7 height: %8 depth: %9 scale: %16 %17 %18 \ncolor: %11 material: %12 alpha: %13 label: %14 note: %15 %19 \neach: %20 row: %21 number: %22 %23',
+    'add collection %1 from %2 rows of %3 \nlayout: %4 spacing: %5 per row: %6 \nvolume: %10 width: %7 height: %8 depth: %9 y: %20 scale: %16 %17 %18 \ncolor: %11 material: %12 alpha: %13 label: %14 note: %15 %19 \neach: %21 row: %22 number: %23 %24',
   create_board:
     'add board %1 showing %2 %3 width: %4 height: %5 rows: %6 size: %11 \n%10 x: %7 y: %8 z: %9',
   create_pictogram:
@@ -1650,9 +1650,9 @@ export default {
   board_placement_world: 'in the world',
   board_placement_screen: 'fixed on screen',
   create_copies_tooltip:
-    'Add a collection of copies of an object in a row, stack, grid or circle. The object is the first item. The first section runs for each item, with its number.',
+    'Add a collection of copies of an object in a row, stack, grid or circle, centred on the position of the object. The object is the first item. The first section runs for each item, with its number.',
   create_table_copies_tooltip:
-    'Add one copy of an object for each row of a table. Volume, width, height, depth, color, material, alpha, label and note can come from columns. Set a scale to compare collections. Click an object to play its note. The object is the first item. It changes when the table changes.',
+    'Add one copy of an object for each row of a table. Volume, width, height, depth, y, color, material, alpha, label and note can come from columns. Y raises each object above the base of the object. Set a scale to compare collections. The collection is centred on the position of the object. Spacing is the distance from the middle of one object to the next. Click an object to play its note. The object is the first item. It changes when the table changes.',
   copies_link_none: 'none',
   copies_scale_AUTO_option: 'auto',
   copies_scale_UNIT_option: '1 unit =',

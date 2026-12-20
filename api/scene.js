@@ -372,15 +372,20 @@ function syncLinkedVisibility(link, copy, source) {
   }
 }
 
-function layoutTarget(link, source, result) {
+function layoutAxes(source, frame) {
   const { Axis, Quaternion, Vector3 } = flock.BABYLON;
   const { halfAxes } = flock._worldHalfAxes(source);
-  const frame = link.frame?.rotation?.clone() ?? absoluteRotation(source, new Quaternion());
-  const axes = [Axis.X, Axis.Y, Axis.Z].map((unit) => unit.applyRotationQuaternion(frame));
+  const rotation = frame?.rotation?.clone() ?? absoluteRotation(source, new Quaternion());
+  const axes = [Axis.X, Axis.Y, Axis.Z].map((unit) => unit.applyRotationQuaternion(rotation));
   const [width, height, depth] = axes.map(
     (axis) => 2 * halfAxes.reduce((sum, v) => sum + Math.abs(Vector3.Dot(v, axis)), 0)
   );
-  const offset = link.layout({ width, height, depth });
+  return { axes, dims: { width, height, depth } };
+}
+
+function layoutTarget(link, source, result) {
+  const { axes, dims } = layoutAxes(source, link.frame);
+  const offset = link.layout(dims);
   result.copyFrom(source.getAbsolutePosition());
   axes.forEach((axis, i) => result.addInPlace(axis.scale(offset[i])));
   return result;
@@ -1675,6 +1680,9 @@ export const flockScene = {
   },
   _linkToTemplate(template, copy) {
     linkToTemplate(template, copy);
+  },
+  _layoutDims(source, frame = null) {
+    return layoutAxes(source, frame).dims;
   },
   _layoutLinked(copy, layout, frame = null) {
     pendingLayouts.set(copy, { layout, frame });

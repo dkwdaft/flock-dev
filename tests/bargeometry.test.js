@@ -1,14 +1,8 @@
 import { expect } from 'chai';
 import { PIE_COUNT_ROWS, PIE_DEFAULT_COLOURS, PIE_PALETTE } from '../api/piegeometry.js';
 import { PICTOGRAM_NONE } from '../api/pictogramgeometry.js';
-import {
-  BAR_LENGTH,
-  barColumnDefaults,
-  barLayout,
-  barRows,
-  MAX_BAR_LENGTH,
-  tickStep,
-} from '../api/bargeometry.js';
+import { MAX_DATA_LENGTH } from '../config.js';
+import { BAR_LENGTH, barColumnDefaults, barLayout, barRows, tickStep } from '../api/bargeometry.js';
 
 const votes = {
   columns: ['Pet', 'Votes', 'Colour'],
@@ -115,7 +109,7 @@ export function runBarGeometryTests() {
       const auto = barLayout(rows(3, 1.5));
       expect(barLayout(rows(3, 1.5), { scale: 1e-300 }).per).to.equal(auto.per);
       expect(barLayout(rows(1e308), { scale: 1e-10 }).per).to.equal(barLayout(rows(1e308)).per);
-      expect(barLayout(rows(3), { scale: 3 / MAX_BAR_LENGTH }).per).to.equal(3 / MAX_BAR_LENGTH);
+      expect(barLayout(rows(3), { scale: 3 / MAX_DATA_LENGTH }).per).to.equal(3 / MAX_DATA_LENGTH);
     });
 
     it('numbers the scale from zero up past the longest bar', function () {

@@ -1866,7 +1866,7 @@ export function runGizmoTests(flock) {
           expect(read(boxBlock, 'X')).to.equal(0);
           expect(read(boxBlock, 'Z')).to.equal(0);
           const at = template.getAbsolutePosition();
-          expect(at.x).to.be.closeTo(1.2, 1e-3);
+          expect(at.x).to.be.closeTo(0, 1e-3);
           expect(at.z).to.be.closeTo(1.2, 1e-3);
           expect(bottomOf(template)).to.be.closeTo(bottomBefore, 0.01);
 
@@ -1874,13 +1874,13 @@ export function runGizmoTests(flock) {
           await settle();
           expect(read(boxBlock, 'X')).to.equal(2);
           expect(boxBlock.rotateShown_).to.not.be.true;
-          expect(template.getAbsolutePosition().x).to.be.closeTo(3.2, 1e-3);
+          expect(template.getAbsolutePosition().x).to.be.closeTo(2, 1e-3);
           expect(template.getAbsolutePosition().z).to.be.closeTo(1.2, 1e-3);
 
           withHeadlessBlocks(() => copiesBlock.getInputTargetBlock('ROTATE_Y').setFieldValue(0, 'NUM'));
           await settle();
           expect(boxBlock.rotateShown_).to.not.be.true;
-          expect(template.getAbsolutePosition().x).to.be.closeTo(2, 1e-3);
+          expect(template.getAbsolutePosition().x).to.be.closeTo(0.8, 1e-3);
           expect(template.getAbsolutePosition().z).to.be.closeTo(0, 1e-3);
           expect(bottomOf(template)).to.be.closeTo(bottomBefore, 0.01);
         } finally {

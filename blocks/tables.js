@@ -352,6 +352,7 @@ const COPY_COLUMN_FIELDS = [
   'WIDTH',
   'HEIGHT',
   'DEPTH',
+  'Y',
   'SIZE',
   'COLOR',
   'MATERIAL',

@@ -625,6 +625,7 @@ export function defineSceneBlocks() {
           { type: 'input_dummy', name: 'SCALE_ROW' },
           { type: 'input_value', name: 'SCALE', check: 'Number' },
           { type: 'input_dummy', name: 'LINKS' },
+          link('Y', true),
         ],
         [{ type: 'field_grabbable_variable', name: 'ROW_VAR', variable: 'row' }]
       );

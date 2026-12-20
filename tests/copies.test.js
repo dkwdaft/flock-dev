@@ -8,6 +8,7 @@ import {
   copyColumnDefaults,
   copyCount,
   copyLinkValues,
+  copyMiddle,
   copyOffsets,
   copyScale,
   MAX_COPIES,
@@ -16,6 +17,7 @@ import {
 import { PIE_PALETTE } from '../api/piegeometry.js';
 import { registerTable, tableKey } from '../api/tables.js';
 import { blockTable } from '../blocks/tableData.js';
+import { MAX_DATA_LENGTH } from '../config.js';
 
 const box = { width: 1, height: 2, depth: 3 };
 
@@ -66,6 +68,18 @@ export function runCopiesTests(flock) {
         for (const [x, y, z] of offsets) {
           expect(Math.hypot(x, z - radius)).to.be.closeTo(radius, 1e-9);
           expect(y).to.equal(0);
+        }
+      });
+
+      it('finds the middle of each layout, level with the template', function () {
+        expect(copyMiddle('ROW', 3, 2, box)).to.deep.equal([2, 0, 0]);
+        expect(copyMiddle('STACK', 3, 1, box)).to.deep.equal([0, 0, 0]);
+        expect(copyMiddle('GRID', 5, 1, box, 3)).to.deep.equal([1, 0, 1.5]);
+        expect(copyMiddle('GRID', 2, 1, box, 3)).to.deep.equal([0.5, 0, 0]);
+        expect(copyMiddle('CIRCLE', 8, 1, box)).to.deep.equal([0, 0, 8 / (2 * Math.PI)]);
+        for (const layout of ['ROW', 'STACK', 'GRID', 'CIRCLE']) {
+          expect(copyMiddle(layout, 1, 1, box)).to.deep.equal([0, 0, 0]);
+          expect(copyMiddle(layout, 0, 1, box)).to.deep.equal([0, 0, 0]);
         }
       });
 
@@ -122,6 +136,42 @@ export function runCopiesTests(flock) {
         const big = copyLinkValues(table(['N'], [[20], [40]]), { height: 'N' }, 2, '', units);
         expect(small.map((value) => value.height)).to.deep.equal([1, 2]);
         expect(big.map((value) => value.height)).to.deep.equal([2, 4]);
+      });
+
+      it('raises items by y in world units, or up to three template heights', function () {
+        const heights = table(['H'], [[10], [5], [0], [-2], ['']]);
+        const units = { per: 5, size: { x: 1, y: 1, z: 1 } };
+        const inUnits = copyLinkValues(heights, { y: 'H' }, 5, '', units);
+        expect(inUnits.map((value) => value.y)).to.deep.equal([2, 1, 0, -0.4, undefined]);
+        const near = (values, expected) =>
+          expected.forEach((y, i) => expect(values[i].y).to.be.closeTo(y, 1e-9));
+        const auto = copyLinkValues(heights, { y: 'H' }, 5, '', null, 2);
+        near(auto, [6, 3, 0, -1.2]);
+        expect(auto[4].y).to.equal(undefined);
+        near(
+          copyLinkValues(heights, { y: 'H' }, 5, '', { ...units, per: 1e-6 }),
+          [3, 1.5, 0, -0.6]
+        );
+        const below = table(['H'], [[-4], [-2]]);
+        near(copyLinkValues(below, { y: 'H' }, 2, '', null, 1), [-3, -1.5]);
+        const outlier = table(['H'], [[2], [-8]]);
+        near(copyLinkValues(outlier, { y: 'H' }, 2, '', null, 1), [0.75, -3]);
+        const zeros = table(['H'], [[0], [0]]);
+        near(copyLinkValues(zeros, { y: 'H' }, 2, '', null, 1), [0, 0]);
+      });
+
+      it('uses auto when a scale would make an object too long to draw', function () {
+        const heights = table(['N'], [[10], [5]]);
+        const auto = copyLinkValues(heights, { height: 'N' }, 2, '');
+        const tiny = { per: 1e-300, size: { x: 1, y: 1, z: 1 } };
+        expect(copyLinkValues(heights, { height: 'N' }, 2, '', tiny)).to.deep.equal(auto);
+        const huge = table(['V'], [[1e308]]);
+        expect(copyLinkValues(huge, { size: 'V' }, 1, '', { ...tiny, per: 1e-10 })).to.deep.equal(
+          copyLinkValues(huge, { size: 'V' }, 1, '')
+        );
+        const edge = { per: 10 / MAX_DATA_LENGTH, size: { x: 1, y: 1, z: 1 } };
+        const longest = copyLinkValues(heights, { height: 'N' }, 2, '', edge);
+        expect(longest[0].height).to.be.closeTo(MAX_DATA_LENGTH, 1e-6);
       });
 
       it('treats a missing or non-positive scale as auto', function () {
@@ -290,6 +340,7 @@ export function runCopiesTests(flock) {
           WIDTH: NO_LINK,
           HEIGHT: 'Height',
           DEPTH: NO_LINK,
+          Y: NO_LINK,
           SIZE: NO_LINK,
           COLOR: NO_LINK,
           MATERIAL: NO_LINK,
@@ -389,6 +440,29 @@ export function runCopiesTests(flock) {
         }
       });
 
+      it('centres the layout on the template block position', async function () {
+        const boxId = makeBox('copiesSrc__mid');
+        const template = flock.scene.getMeshByName(boxId);
+        flock.createCopies({
+          sourceMeshName: boxId,
+          copiesId: 'copiesTestMid',
+          blockKey: 'copiesBlockMid',
+          count: 3,
+          spacing: 1.2,
+        });
+        expect(await pollUntil(() => flock._collectionExists('copiesTestMid'))).to.be.true;
+        const xs = [template, ...copiesOf('copiesTestMid')].map((m) => flock._getAnchor(m).x);
+        xs.sort((a, b) => a - b);
+        [-1.2, 0, 1.2].forEach((x, i) => expect(xs[i]).to.be.closeTo(x, 1e-4));
+        expect(flock._getAnchor(template).x).to.be.closeTo(-1.2, 1e-4);
+        expect(flock.getBlockPositionFromMesh(template).x).to.be.closeTo(0, 1e-4);
+        flock._recountCollection('copiesBlockMid', 5);
+        expect(flock._getAnchor(template).x).to.be.closeTo(-2.4, 1e-4);
+        flock._releaseCollection('copiesBlockMid');
+        expect(flock._getAnchor(template).x).to.be.closeTo(0, 1e-4);
+        expect(flock.getBlockPositionFromMesh(template).x).to.be.closeTo(0, 1e-4);
+      });
+
       it('builds a rotated collection turned about its centre', async function () {
         const boxId = makeBox('copiesSrc__38');
         const template = flock.scene.getMeshByName(boxId);
@@ -407,7 +481,7 @@ export function runCopiesTests(flock) {
         const centre = [template, ...copiesOf('copiesTest38')]
           .reduce((sum, m) => sum.addInPlace(m.getAbsolutePosition()), new flock.BABYLON.Vector3())
           .scaleInPlace(1 / 3);
-        expect(centre.x).to.be.closeTo(1.2, 1e-4);
+        expect(centre.x).to.be.closeTo(0, 1e-4);
         expect(centre.z).to.be.closeTo(0, 1e-4);
         const start = flock._getAnchor(template);
         for (const copy of copiesOf('copiesTest38')) {
@@ -1260,6 +1334,89 @@ export function runCopiesTests(flock) {
             [1, 'a'],
             [2, 'b'],
           ]);
+        });
+
+        it('spaces table items in world units, centred on the template block', async function () {
+          const boxId = makeBox('copiesSrc__world');
+          const table = makeTable('copiesTableWorld', [
+            ['a', 4, 'x'],
+            ['b', 2, 'x'],
+            ['c', 1, 'x'],
+          ]);
+          const template = flock.scene.getMeshByName(boxId);
+          flock.createCopies({
+            sourceMeshName: boxId,
+            copiesId: 'copiesTestWorld',
+            table,
+            links: { width: 'Height' },
+            spacing: 5,
+          });
+          expect(await pollUntil(() => copiesOf('copiesTestWorld').length === 2)).to.be.true;
+          await pollUntil(() => Math.abs(flock._getAnchor(template).x + 5) < 1e-4);
+          const xs = [template, ...copiesOf('copiesTestWorld')].map((m) => flock._getAnchor(m).x);
+          xs.sort((a, b) => a - b);
+          [-5, 0, 5].forEach((x, i) => expect(xs[i]).to.be.closeTo(x, 1e-4));
+          expect(flock.getBlockPositionFromMesh(template).x).to.be.closeTo(0, 1e-4);
+        });
+
+        it('raises each item above the template base by its y value', async function () {
+          const boxId = makeBox('copiesSrc__t5');
+          const table = makeTable('copiesTable5', [
+            ['a', 4, 'x'],
+            ['b', 2, 'x'],
+            ['c', 0, 'x'],
+          ]);
+          const template = flock.scene.getMeshByName(boxId);
+          const base = bottomOf(template);
+          const blockY = flock.getBlockPositionFromMesh(template).y;
+          flock.createCopies({
+            sourceMeshName: boxId,
+            copiesId: 'copiesTestT5',
+            table,
+            blockKey: 'copiesBlockT5',
+            links: { y: 'Height' },
+            scale: 2,
+          });
+          expect(await pollUntil(() => copiesOf('copiesTestT5').length === 2)).to.be.true;
+          expect(await pollUntil(() => Math.abs(bottomOf(template) - base - 2) < 1e-4)).to.be.true;
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          const items = [template, ...copiesOf('copiesTestT5')].sort(
+            (a, b) => flock._getAnchor(a).x - flock._getAnchor(b).x
+          );
+          const rises = items.map((mesh) => bottomOf(mesh) - base);
+          [2, 1, 0].forEach((rise, i) => expect(rises[i]).to.be.closeTo(rise, 1e-4));
+          expect(flock.getBlockPositionFromMesh(template).y).to.be.closeTo(blockY, 1e-4);
+          flock.setTableValue(table, 1, 'Height', 6);
+          expect(await pollUntil(() => Math.abs(bottomOf(template) - base - 3) < 1e-4)).to.be.true;
+          flock._releaseCollection('copiesBlockT5');
+          expect(bottomOf(template)).to.be.closeTo(base, 1e-4);
+          expect(flock.getBlockPositionFromMesh(template).y).to.be.closeTo(blockY, 1e-4);
+        });
+
+        it('does not raise the template twice when the collection runs again', async function () {
+          const boxId = makeBox('copiesSrc__rerun');
+          const table = makeTable('copiesTableRerun', [
+            ['a', 4, 'x'],
+            ['b', 2, 'x'],
+          ]);
+          const template = flock.scene.getMeshByName(boxId);
+          const base = bottomOf(template);
+          const options = {
+            sourceMeshName: boxId,
+            copiesId: 'copiesTestRerun',
+            table,
+            blockKey: 'copiesBlockRerun',
+            links: { y: 'Height' },
+            scale: 2,
+          };
+          flock.createCopies(options);
+          expect(await pollUntil(() => Math.abs(bottomOf(template) - base - 2) < 1e-4)).to.be.true;
+          flock.createCopies(options);
+          expect(await pollUntil(() => flock._collectionExists('copiesTestRerun'))).to.be.true;
+          await new Promise((resolve) => setTimeout(resolve, 300));
+          expect(bottomOf(template) - base).to.be.closeTo(2, 1e-4);
+          flock._releaseCollection('copiesBlockRerun');
+          expect(bottomOf(template)).to.be.closeTo(base, 1e-4);
         });
 
         it('puts the template back when the collection is released', async function () {

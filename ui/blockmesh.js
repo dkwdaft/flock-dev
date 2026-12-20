@@ -1029,6 +1029,7 @@ const COPIES_LINK_FIELDS = {
   WIDTH: 'width',
   HEIGHT: 'height',
   DEPTH: 'depth',
+  Y: 'y',
   SIZE: 'size',
   COLOR: 'colour',
   MATERIAL: 'material',

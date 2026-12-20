@@ -4724,7 +4724,7 @@ export function tableFlyoutBlocks(
       keyword: 'marks',
       fields: { TABLE, ...copyColumnDefaults(specs) },
       inputs: {
-        SPACING: numberShadow(1.2),
+        SPACING: numberShadow(2),
         PER_ROW: numberShadow(3),
       },
     },

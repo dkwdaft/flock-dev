@@ -21,6 +21,7 @@ import {
   worldPerPixel,
 } from './dataLabels.js';
 import { teleportBodyToMesh } from './physics.js';
+import { MAX_DATA_LENGTH } from '../config.js';
 
 let flock;
 
@@ -37,9 +38,11 @@ export function copyCount(count) {
 }
 
 // Offset of copy i along the template's own x, y and z axes; copy 0 is the template.
+const copyStep = (spacing) => (Number.isFinite(Number(spacing)) ? Number(spacing) : 1.2);
+
 export function copyOffset(layout, i, count, spacing, { width, height, depth }, perRow = 3) {
   const n = copyCount(count);
-  const step = Number.isFinite(Number(spacing)) ? Number(spacing) : 1.2;
+  const step = copyStep(spacing);
   switch (layout) {
     case 'STACK':
       return [0, i * step * height, 0];
@@ -57,6 +60,28 @@ export function copyOffset(layout, i, count, spacing, { width, height, depth }, 
   }
 }
 
+// The layout's middle, along the same axes as copyOffset; level with the template.
+export function copyMiddle(layout, count, spacing, { width, depth }, perRow = 3) {
+  const n = copyCount(count);
+  const step = copyStep(spacing);
+  switch (layout) {
+    case 'STACK':
+      return [0, 0, 0];
+    case 'GRID': {
+      const columns = Math.max(1, copyCount(perRow));
+      const across = Math.max(Math.min(n, columns) - 1, 0);
+      const along = Math.max(Math.ceil(n / columns) - 1, 0);
+      return [(across * step * width) / 2, 0, (along * step * depth) / 2];
+    }
+    case 'CIRCLE':
+      return [0, 0, n > 1 ? (n * step * width) / (2 * Math.PI) : 0];
+    default:
+      return [(Math.max(n - 1, 0) * step * width) / 2, 0, 0];
+  }
+}
+
+export const UNIT_DIMS = Object.freeze({ width: 1, height: 1, depth: 1 });
+
 export function copyOffsets(layout, count, spacing, dims, perRow = 3) {
   return Array.from({ length: copyCount(count) }, (_, i) =>
     copyOffset(layout, i, count, spacing, dims, perRow)
@@ -70,6 +95,7 @@ export const COPY_LINKS = [
   'width',
   'height',
   'depth',
+  'y',
   'size',
   'colour',
   'material',
@@ -94,6 +120,7 @@ export function copyColumnDefaults(specs) {
     WIDTH: NO_LINK,
     HEIGHT: numeric ?? untyped ?? NO_LINK,
     DEPTH: NO_LINK,
+    Y: NO_LINK,
     SIZE: NO_LINK,
     COLOR: NO_LINK,
     MATERIAL: NO_LINK,
@@ -206,7 +233,7 @@ export function copyScale(scale) {
 // long, or one cubic unit, for a template units.size across), the colour, material, alpha (a percentage, or from zero)
 // label and note (lowest to highest value over two octaves); a missing
 // entry keeps the template's own.
-export function copyLinkValues(table, links, count, baseColour, units = null) {
+export function copyLinkValues(table, links, count, baseColour, units = null, height = 1) {
   const columns = Array.isArray(table?.columns) ? table.columns.map(String) : [];
   const rows = (Array.isArray(table?.rows) ? table.rows : []).slice(0, Math.max(0, count));
   const values = rows.map(() => ({}));
@@ -224,6 +251,23 @@ export function copyLinkValues(table, links, count, baseColour, units = null) {
       if (value !== null) values[i][key] = factor(Math.max(value / highest, SHORTEST));
     });
   };
+  const linkedNumbers = (key) => {
+    const column = cellsOf(links[key]);
+    if (!column || columnKind(column.spec, column.cells) !== 'number') return [];
+    return column.cells.map(cellNumber).filter((value) => value !== null);
+  };
+  const longestInUnits = () => {
+    let longest = 0;
+    for (const key of Object.keys(AXIS_LINKS)) {
+      for (const value of linkedNumbers(key)) longest = Math.max(longest, value / units.per);
+    }
+    for (const value of linkedNumbers('size')) {
+      longest = Math.max(longest, Math.cbrt(value / units.per));
+    }
+    for (const value of linkedNumbers('y'))
+      longest = Math.max(longest, Math.abs(value / units.per));
+    return longest;
+  };
   const inUnits = (key, factor) => {
     const column = cellsOf(links[key]);
     if (!column || columnKind(column.spec, column.cells) !== 'number') return;
@@ -231,6 +275,7 @@ export function copyLinkValues(table, links, count, baseColour, units = null) {
       if (value !== null) values[i][key] = factor(Math.max(value / units.per, SHORTEST));
     });
   };
+  if (units && !(longestInUnits() <= MAX_DATA_LENGTH)) units = null;
   if (units) {
     const { x, y, z } = units.size;
     for (const [key, axis] of Object.entries(AXIS_LINKS)) {
@@ -241,6 +286,16 @@ export function copyLinkValues(table, links, count, baseColour, units = null) {
   } else {
     for (const key of Object.keys(AXIS_LINKS)) fromZero(key, (share) => share * LONGEST);
     fromZero('size', (share) => Math.cbrt(share) * BIGGEST);
+  }
+  const rise = cellsOf(links.y);
+  if (rise && columnKind(rise.spec, rise.cells) === 'number') {
+    const numbers = rise.cells.map(cellNumber);
+    const biggest = Math.max(0, ...numbers.filter((value) => value !== null).map(Math.abs));
+    numbers.forEach((value, i) => {
+      if (value === null) return;
+      if (units) values[i].y = value / units.per;
+      else values[i].y = biggest > 0 ? (value / biggest) * LONGEST * height : 0;
+    });
   }
   const colour = cellsOf(links.colour);
   if (colour) {
@@ -372,11 +427,32 @@ function startTableSync({
   addCopy,
   startTemplate,
 }) {
-  for (const other of tableSyncs) if (other.template === template) other.stop();
+  for (const other of [...tableSyncs]) if (other.template === template) other.release();
   const scales = (each) => ['size', ...Object.keys(AXIS_LINKS)].some((key) => each[key]);
   let scaled = scales(links);
   const paints = (each) => Boolean(each.colour || each.material || each.alpha);
   let coloured = paints(links);
+  let raised = Boolean(links.y);
+  const riseOf = (number) => values[number - 1]?.y ?? 0;
+  const raiseTemplate = (rise) => {
+    const delta = rise - (own.risen ?? 0);
+    if (Math.abs(delta) < 1e-9) return;
+    template.computeWorldMatrix(true);
+    const up = template.getDirection(flock.BABYLON.Vector3.Up()).normalize();
+    const before = template.getAbsolutePosition().clone();
+    template.setAbsolutePosition(before.add(up.scale(delta)));
+    template.computeWorldMatrix(true);
+    const moved = template.getAbsolutePosition().subtract(before);
+    const shift = template.metadata?.placementShift ?? { x: 0, y: 0, z: 0 };
+    template.metadata = template.metadata || {};
+    template.metadata.placementShift = {
+      x: shift.x + moved.x,
+      y: shift.y + moved.y,
+      z: shift.z + moved.z,
+    };
+    own.risen = rise;
+    teleportBodyToMesh(template);
+  };
   const lastColour = new WeakMap();
   const described = new WeakSet();
   const repaint = (mesh, look) => {
@@ -387,7 +463,6 @@ function startTableSync({
   };
   let own = null;
   let values = [];
-  let extent = { x: 1, y: 1, z: 1 };
   let timer = null;
   let stopWatchers = () => {};
   const labels = new Map();
@@ -551,29 +626,17 @@ function startTableSync({
         colours: keepColours ? own.colours : colours,
         applied: keepColours ? own.applied : null,
         alpha: own && described.has(template) ? own.alpha : meshAlpha(template),
+        risen: own?.risen ?? 0,
       };
     },
     compute() {
       const base = flock.getColorFromString(own.colours[0] ?? FALLBACK_COLOUR);
       const units = scale ? { per: scale, size: own.size } : null;
-      values = copyLinkValues(liveTable(sync.table), links, sync.count(), base, units);
-      extent = {};
-      for (const [key, axis] of Object.entries(AXIS_LINKS)) {
-        extent[axis] = Math.max(1, ...values.map((value) => (value[key] ?? 1) * (value.size ?? 1)));
-      }
+      values = copyLinkValues(liveTable(sync.table), links, sync.count(), base, units, own.size.y);
     },
-    layoutDims({ width, height, depth }) {
-      if (!own) return { width, height, depth };
-      const ratio = (axis) =>
-        template.scaling[axis] ? own.scaling[axis] / template.scaling[axis] : 1;
-      return {
-        width: width * ratio('x') * extent.x,
-        height: height * ratio('y') * extent.y,
-        depth: depth * ratio('z') * extent.z,
-      };
-    },
-    lift(mesh) {
-      return own ? own.k * (template.scaling.y - mesh.scaling.y) : 0;
+    lift(mesh, number) {
+      if (!own) return 0;
+      return own.k * (template.scaling.y - mesh.scaling.y) + riseOf(number) - riseOf(1);
     },
     applyTo(mesh, number) {
       if (!own || !mesh || mesh.isDisposed()) return;
@@ -594,6 +657,7 @@ function startTableSync({
         }
         if (isTemplate) own.scaled = target;
       }
+      if (raised && isTemplate) raiseTemplate(riseOf(1));
       if (coloured) {
         const alpha = value.alpha ?? (described.has(mesh) ? own.alpha : undefined);
         const look = withLook(linkedColour(value.colour, own.colours), value.material, alpha);
@@ -628,6 +692,7 @@ function startTableSync({
     },
     restore() {
       if (!own || template.isDisposed()) return;
+      if (raised) raiseTemplate(0);
       if (scaled && !template.scaling.equalsWithEpsilon(own.scaling, 1e-6)) {
         keepBottom(template, () => template.scaling.copyFrom(own.scaling));
         own.scaled = null;
@@ -683,6 +748,7 @@ function startTableSync({
       scale = nextScale;
       scaled ||= scales(links);
       coloured ||= paints(links);
+      raised ||= Boolean(links.y);
       watchNotes();
       sync.capture();
       sync.applyAll();
@@ -983,6 +1049,68 @@ function turnerOf(source) {
   return turner;
 }
 
+const centrings = new WeakMap();
+
+// Moves the template along the layout's axes; the block keeps its position.
+function shiftTemplate(template, delta, rotation) {
+  template.computeWorldMatrix(true);
+  const at = template.getAbsolutePosition().add(delta.applyRotationQuaternion(rotation));
+  template.setAbsolutePosition(at);
+  template.computeWorldMatrix(true);
+  const shift = template.metadata?.placementShift ?? { x: 0, y: 0, z: 0 };
+  template.metadata = template.metadata || {};
+  template.metadata.placementShift = {
+    x: shift.x + delta.x,
+    y: shift.y + delta.y,
+    z: shift.z + delta.z,
+  };
+  teleportBodyToMesh(template);
+}
+
+// Keeps the layout's middle at the template block's position.
+function centreLayout(source) {
+  const template = liveTemplate(source);
+  const record = template && centrings.get(template);
+  if (!record || record.source !== source) {
+    source.stopCentring?.();
+    return;
+  }
+  const { shape, spacing, perRow } = source.params;
+  const dims = source.fromTable ? UNIT_DIMS : flock._layoutDims(template, source.frame);
+  const middle = copyMiddle(shape, source.total(), spacing, dims, perRow);
+  const wanted = flock.BABYLON.Vector3.FromArray(middle).scaleInPlace(-1);
+  const delta = wanted.subtract(record.applied);
+  if (delta.lengthSquared() < 1e-12) return;
+  shiftTemplate(template, delta, source.frame.rotation);
+  record.applied = wanted;
+  for (const name of source.names.values()) flock._snapLinked(name);
+}
+
+function startCentring(source) {
+  const template = liveTemplate(source);
+  const scene = flock.scene;
+  if (!template || !scene) return;
+  const record = centrings.get(template) ?? { applied: flock.BABYLON.Vector3.Zero() };
+  if (record.source !== source) record.source?.stopCentring?.();
+  record.source = source;
+  centrings.set(template, record);
+  centreLayout(source);
+  const observer = scene.onBeforeRenderObservable.add(() => centreLayout(source));
+  source.stopCentring = () => {
+    scene.onBeforeRenderObservable.remove(observer);
+    source.stopCentring = null;
+  };
+}
+
+function stopCentring(source) {
+  source.stopCentring?.();
+  const template = liveTemplate(source);
+  const record = template && centrings.get(template);
+  if (!record || record.source !== source) return;
+  centrings.delete(template);
+  shiftTemplate(template, record.applied.scale(-1), source.frame.rotation);
+}
+
 function layoutParams({ layout, spacing, perRow }) {
   return { shape: COPY_LAYOUTS.includes(layout) ? layout : 'ROW', spacing, perRow };
 }
@@ -1058,6 +1186,9 @@ export const flockCopies = {
       params: layoutParams({ layout, spacing, perRow }),
       names: new Map(),
       recount: () => false,
+      fromTable,
+      total: () => total(),
+      stopCentring: null,
     };
     let markTurned;
     const turned = new Promise((resolve) => {
@@ -1090,10 +1221,10 @@ export const flockCopies = {
               i,
               total(),
               spacing,
-              sync ? sync.layoutDims(dims) : dims,
+              fromTable ? UNIT_DIMS : dims,
               perRow
             );
-            if (sync) offset[1] += sync.lift(clone);
+            if (sync) offset[1] += sync.lift(clone, number);
             return offset;
           }, source.frame);
         },
@@ -1188,6 +1319,7 @@ export const flockCopies = {
         made = await makeCopies(template);
         if (source.template && !stopped() && !template.isDisposed()) {
           source.ready = true;
+          startCentring(source);
           if (!isHeld(template, blockKey)) turnRuns(runsOf(template, blockKey), source.turn);
         }
       } finally {
@@ -1209,6 +1341,7 @@ export const flockCopies = {
     for (const collection of collections.values()) {
       for (const source of [...collection.sources]) {
         if (source.blockKey !== blockKey || !source.ready) continue;
+        stopCentring(source);
         if (source.turner && !source.turner.isDisposed()) source.turner.dispose();
         collection.sources.splice(collection.sources.indexOf(source), 1);
       }
@@ -1244,7 +1377,9 @@ export const flockCopies = {
       .filter((source) => source.blockKey === blockKey);
     const release = holdUnturned(turnGroups(blockKey, true));
     try {
-      return own.every((source) => source.recount(count));
+      const done = own.every((source) => source.recount(count));
+      for (const source of own) centreLayout(source);
+      return done;
     } finally {
       const added = own.flatMap((source) => source.added ?? []);
       for (const source of own) source.added = null;
@@ -1259,7 +1394,9 @@ export const flockCopies = {
     whileUnturned(turnGroups(blockKey, true), () => {
       for (const [copiesId, collection] of found) {
         for (const source of collection.sources) {
-          if (source.blockKey === blockKey) source.params = layoutParams(params);
+          if (source.blockKey !== blockKey) continue;
+          source.params = layoutParams(params);
+          centreLayout(source);
         }
         for (const mesh of [...(flock.scene?.meshes ?? [])]) {
           if (mesh.metadata?.copiesId !== copiesId || mesh.isDisposed()) continue;
