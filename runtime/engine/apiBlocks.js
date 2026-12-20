@@ -31,6 +31,7 @@ import {
   PICTOGRAM_SIZE,
 } from '../../api/pictogramgeometry.js';
 import { BAR_SIZE } from '../../api/bargeometry.js';
+import { LINE_CHART_COLOUR, LINE_CHART_SIZE } from '../../api/linechartgeometry.js';
 
 const { variable, input, constant, field, flag, name, object, list } = arg;
 
@@ -1249,6 +1250,18 @@ export function registerApiExecutors(map) {
       ...(block.getFieldValue('SCALE_MODE') === 'UNIT' ? [opt.input('scale', 'SCALE', 1)] : []),
       opt.constant('numbers', block.getFieldValue('NUMBERS') !== 'FALSE'),
       opt.input('size', 'SIZE', BAR_SIZE),
+      opt.tuple('position'),
+    ])(block, c)
+  );
+  define('create_line_chart', (block, c) =>
+    createMesh('createLineChart', [
+      opt.node('table', node.sync(c.variable(block.getFieldValue('TABLE')).get)),
+      opt.constant('labels', block.getFieldValue('LABELS') ?? ''),
+      opt.constant('sizes', block.getFieldValue('SIZES') ?? PIE_COUNT_ROWS),
+      opt.input('color', 'COLOR', LINE_CHART_COLOUR),
+      ...(block.getFieldValue('SCALE_MODE') === 'UNIT' ? [opt.input('scale', 'SCALE', 1)] : []),
+      opt.constant('numbers', block.getFieldValue('NUMBERS') !== 'FALSE'),
+      opt.input('size', 'SIZE', LINE_CHART_SIZE),
       opt.tuple('position'),
     ])(block, c)
   );

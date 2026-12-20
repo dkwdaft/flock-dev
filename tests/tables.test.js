@@ -1666,6 +1666,7 @@ export function runTablesTests(flock) {
           'create_pie_chart',
           'create_pictogram',
           'create_bar_chart',
+          'create_line_chart',
           'create_table_copies',
         ]);
         for (const display of TABLE_DISPLAYS) {

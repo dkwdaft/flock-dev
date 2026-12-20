@@ -1350,7 +1350,6 @@ export const flockShapes = {
 
     if (flock.maxMeshesReached()) return null;
     flock._recycleOldestByKey(blockKey);
-    releaseLineBuffersOnDispose();
 
     const settings = flock.lineSettings({
       points,
@@ -1362,8 +1361,26 @@ export const flockShapes = {
       curved,
       closed,
     });
-    const newLine = flock.BABYLON.CreateGreasedLine(
-      lineId,
+    const newLine = flock._createGreasedLine(lineId);
+    flock.setLineShape(newLine, settings);
+
+    flock.initializeMesh(newLine, position, null, 'Line', 1, false, { rotation });
+    flock._finishGreasedLine(newLine, blockKey);
+    flock._awaitDo(newLine, hasDo);
+
+    flock.announceMeshReady(newLine.name, groupName);
+    flock._registerInstance(blockKey, newLine.name, newLine);
+
+    if (callback) {
+      requestAnimationFrame(() => callback());
+    }
+
+    return newLine.name;
+  },
+  _createGreasedLine(name) {
+    releaseLineBuffersOnDispose();
+    const line = flock.BABYLON.CreateGreasedLine(
+      name,
       { points: [[0, 0, 0, 1, 0, 0]], updatable: true },
       {
         materialType: flock.BABYLON.GreasedLineMeshMaterialType.MATERIAL_TYPE_STANDARD,
@@ -1375,31 +1392,20 @@ export const flockShapes = {
       },
       flock.scene
     );
-    const material = newLine.material;
+    const material = line.material;
     material.disableLighting = true;
     material.backFaceCulling = false;
     material.diffuseColor = flock.BABYLON.Color3.Black();
     material.specularColor = flock.BABYLON.Color3.Black();
-    flock.setLineShape(newLine, settings);
-
-    flock.initializeMesh(newLine, position, null, 'Line', 1, false, { rotation });
-    flock.setDepthPrePass(material, false);
-
-    newLine.metadata.blockKey = blockKey;
-    newLine.metadata.sectionOwner = flock._currentSection;
-    newLine.metadata.sharedMaterial = false;
-    newLine.metadata.sharedGeometry = false;
-    newLine.receiveShadows = false;
-    flock._awaitDo(newLine, hasDo);
-
-    flock.announceMeshReady(newLine.name, groupName);
-    flock._registerInstance(blockKey, newLine.name, newLine);
-
-    if (callback) {
-      requestAnimationFrame(() => callback());
-    }
-
-    return newLine.name;
+    return line;
+  },
+  _finishGreasedLine(line, blockKey) {
+    flock.setDepthPrePass(line.material, false);
+    line.metadata.blockKey = blockKey;
+    line.metadata.sectionOwner = flock._currentSection;
+    line.metadata.sharedMaterial = false;
+    line.metadata.sharedGeometry = false;
+    line.receiveShadows = false;
   },
   lineSettings({ points, color, colorSpread, width, style, ends, curved, closed }) {
     let list = points;

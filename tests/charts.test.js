@@ -1141,4 +1141,157 @@ export function runChartsTests(flock) {
       expect(() => flock.prepareUserCode(fixed)).not.to.throw();
     });
   });
+
+  describe('Line charts @charts', function () {
+    this.timeout(20000);
+    let made;
+
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 250));
+    const parts = (mesh, kind) =>
+      mesh
+        .getChildMeshes(false)
+        .filter(
+          (child) =>
+            child.metadata?.lineChartLabel && new RegExp(`_${kind}\\d+$`).test(child.name)
+        );
+    const twinRows = (mesh) =>
+      [...document.querySelectorAll(`[data-flock-twin="line:${mesh.uniqueId}"] tbody tr`)].map(
+        (row) => [...row.querySelectorAll('td')].map((cell) => cell.textContent)
+      );
+    const box = (mesh) => {
+      mesh.computeWorldMatrix(true);
+      mesh.refreshBoundingInfo();
+      return mesh.getBoundingInfo().boundingBox;
+    };
+    const colour = (mesh) => mesh.metadata.line.colours[0].toLowerCase();
+    const chart = (options) => {
+      const name = flock.createLineChart(`chart${made.length}`, {
+        table: 'Weather',
+        labels: 'Month',
+        sizes: 'Temp',
+        position: [0, 0, 0],
+        ...options,
+      });
+      const mesh = flock.scene.getMeshByName(name);
+      made.push(mesh);
+      return mesh;
+    };
+
+    beforeEach(function () {
+      made = [];
+      flock.tables = new Map();
+      flock.createTable('Weather', ['Month', 'Temp'], []);
+      flock.addTableRow('Weather', ['Jan', 3]);
+      flock.addTableRow('Weather', ['Feb', 6]);
+    });
+
+    afterEach(function () {
+      for (const mesh of made) if (!mesh.isDisposed()) flock.disposeMesh(mesh);
+    });
+
+    it('is a greased line with labels and a scale', function () {
+      const mesh = chart();
+      expect(flock.isLineChart(mesh)).to.equal(true);
+      expect(flock.isLine(mesh)).to.equal(true);
+      expect(flock.isBarChart(mesh)).to.equal(false);
+      expect(parts(mesh, 'label')).to.have.length(2);
+      expect(parts(mesh, 'number')).to.have.length(4);
+      expect(twinRows(mesh)).to.deep.equal([
+        ['Jan', '3'],
+        ['Feb', '6'],
+      ]);
+    });
+
+    it('stands on zero, not on its lowest point, centred on the given position', function () {
+      const bounds = box(chart({ position: [0, 1, 0] }));
+      expect(bounds.minimumWorld.y).to.be.closeTo(1, 1e-6);
+      expect(bounds.maximumWorld.y).to.be.closeTo(6, 1e-6);
+      expect(bounds.minimumWorld.x + bounds.maximumWorld.x).to.be.closeTo(0, 1e-6);
+    });
+
+    it('goes below its base line for amounts under zero', async function () {
+      flock.addTableRow('Weather', ['Mar', -4]);
+      const mesh = chart({ scale: 2 });
+      const bounds = box(mesh);
+      expect(bounds.minimumWorld.y).to.be.closeTo(0, 1e-6);
+      expect(bounds.maximumWorld.y).to.be.closeTo(5, 1e-6);
+      expect(mesh.metadata.line.points.map(([, y]) => y)).to.deep.equal([1.5, 3, -2]);
+    });
+
+    it('grows when the table changes and keeps its place', async function () {
+      const mesh = chart();
+      const before = mesh.position.y;
+      flock.addTableRow('Weather', ['Mar', 12]);
+      await settle();
+      expect(parts(mesh, 'label')).to.have.length(3);
+      expect(mesh.position.y).to.equal(before);
+      expect(box(mesh).maximumWorld.y).to.be.closeTo(5, 1e-6);
+      expect(twinRows(mesh).map((row) => row[0])).to.deep.equal(['Jan', 'Feb', 'Mar']);
+    });
+
+    it('leaves the numbers out when asked', function () {
+      expect(parts(chart({ numbers: false }), 'number')).to.have.length(0);
+    });
+
+    it('leaves the labels out when labels are none', function () {
+      const mesh = chart({ labels: PICTOGRAM_NONE });
+      expect(parts(mesh, 'label')).to.have.length(0);
+      expect(mesh.metadata.line.points).to.have.length(2);
+      expect(
+        [...document.querySelectorAll(`[data-flock-twin="line:${mesh.uniqueId}"] th`)].map(
+          (cell) => cell.textContent
+        )
+      ).to.include('Row');
+      expect(twinRows(mesh)).to.deep.equal([
+        ['1', '3'],
+        ['2', '6'],
+      ]);
+    });
+
+    it('keeps a colour set by code when the table changes', async function () {
+      const mesh = chart({ color: '#ef476f' });
+      expect(colour(mesh)).to.equal('#ef476f');
+      flock.changeColorMesh(mesh, '#00ff00');
+      flock.addTableRow('Weather', ['Mar', 2]);
+      await settle();
+      expect(colour(mesh)).to.equal('#00ff00');
+      expect(mesh.metadata.line.points).to.have.length(3);
+    });
+
+    it('shows a short line when there is nothing to chart', function () {
+      const mesh = chart({ labels: 'Missing' });
+      expect(mesh.metadata.line.points).to.have.length(2);
+      expect(parts(mesh, 'label')).to.have.length(0);
+    });
+
+    it('generates a line chart for the table and columns in the block', function () {
+      if (!Blockly.Blocks.create_line_chart) defineTableBlocks();
+      const fields = {
+        ID_VAR: { name: 'chart' },
+        TABLE: { name: 'Weather' },
+        LABELS: 'Month',
+        SIZES: 'Temp',
+        NUMBERS: 'FALSE',
+      };
+      const inputs = {
+        COLOR: { shadow: { type: 'colour', fields: { COLOR: '#ef476f' } } },
+        SCALE: number(2),
+        SIZE: number(1.5),
+        X: number(1),
+        Y: number(2),
+        Z: number(3),
+      };
+      const auto = compileFlockProject(
+        project({ type: 'create_line_chart', fields: { ...fields, SCALE_MODE: 'AUTO' }, inputs })
+      );
+      expect(auto).to.match(
+        /chart = createLineChart\("chart__[^"]+", \{ table: Weather, labels: "Month", sizes: "Temp", color: "#ef476f", numbers: false, size: 1\.5, position: \[1, 2, 3\]/
+      );
+      const fixed = compileFlockProject(
+        project({ type: 'create_line_chart', fields: { ...fields, SCALE_MODE: 'UNIT' }, inputs })
+      );
+      expect(fixed).to.match(/color: "#ef476f", scale: 2, numbers: false/);
+      expect(() => flock.prepareUserCode(fixed)).not.to.throw();
+    });
+  });
 }

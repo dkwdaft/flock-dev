@@ -474,6 +474,8 @@ export default {
     'add pie chart %1 showing %2 labels: %3 amount: %4 colors: %5 \nradius: %6 thickness: %7 %11 x: %8 y: %9 z: %10',
   create_bar_chart:
     'add bar chart %1 showing %2 labels: %3 amount: %4 colors: %5 material: %6 \nlayout: %7 scale: %8 %9 %10 numbers: %11 \nsize: %12 %16 x: %13 y: %14 z: %15',
+  create_line_chart:
+    'add line chart %1 showing %2 labels: %3 amount: %4 color: %5 \nscale: %6 %7 %8 numbers: %9 \nsize: %10 %14 x: %11 y: %12 z: %13',
   table_add_row: 'add row to %1 %2 %3 %4 %5',
   table_add_row_end_option: 'at end',
   table_add_row_at_option: 'at row',
@@ -1441,6 +1443,7 @@ export default {
   tree_heights_ui: 'Tree heights',
   how_i_get_to_school_ui: 'How I get to school',
   bird_survey_ui: 'Bird survey',
+  edinburgh_temperatures_ui: 'Edinburgh temperatures',
   periodic_discovery_ui: 'Discovering the elements',
   reaction_time_ui: 'Reaction time test',
   hut_builder_ui: 'Hut builder',
@@ -1668,6 +1671,8 @@ export default {
   pictogram_shape_disc: 'disc',
   create_bar_chart_tooltip:
     'Add a 3D bar chart of a table. Each label gets one bar. Its length is the amount from a number column, or from counting rows. Set a scale to compare charts. It changes when the table changes.',
+  create_line_chart_tooltip:
+    'Add a 3D line chart of a table. Each label gets one point, in table order, joined by a line. Its height is the amount from a number column, or from counting rows. Amounts below zero go below the base. Set a scale to compare charts. It changes when the table changes.',
   table_add_row_tooltip:
     'Add a row at the end of the table, or at a row number. The rows from that number move down by one. Give one value for each column, in column order. The first row is row 1.',
   table_get_value_tooltip: 'The value in one cell of the table. The first row is row 1.',
@@ -1897,6 +1902,8 @@ export default {
   table_display_pie_chart: 'Pie chart',
   table_display_pictogram: 'Pictogram',
   table_display_bar_chart: 'Bar chart',
+  table_display_line_chart: 'Line chart',
+  chart_row_heading: 'Row',
   table_display_collection: 'Collection',
   table_editor_sort: 'Sort by %1, %2',
   table_editor_sort_column: 'Sort by a column',

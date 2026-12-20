@@ -17,6 +17,7 @@ import { terrainGrid } from '../api/terrain.js';
 import { tableStartData, tableStartRows } from '../blocks/tables.js';
 import { lineBlockOptions } from '../blocks/lineOptions.js';
 import { tableLine } from '../api/linegeometry.js';
+import { LINE_CHART_COLOUR } from '../api/linechartgeometry.js';
 import { BOARD_DEPTH } from '../api/boards.js';
 import { shapeError } from '../api/freeformgeometry.js';
 import { COPIES_TYPES } from '../api/copies.js';
@@ -107,6 +108,8 @@ const PICTOGRAM_FIELDS = new Set(['TABLE', 'LABELS', 'SIZES', 'SHAPE', 'LAYOUT',
 const PICTOGRAM_CHANGES = new Set([...PICTOGRAM_FIELDS, 'EACH', 'SIZE']);
 const BAR_FIELDS = new Set(['TABLE', 'LABELS', 'SIZES', 'COLOURS', 'MATERIAL', 'LAYOUT', 'SCALE_MODE', 'NUMBERS']);
 const BAR_CHANGES = new Set([...BAR_FIELDS, 'SCALE', 'SIZE']);
+const LINE_CHART_FIELDS = new Set(['TABLE', 'LABELS', 'SIZES', 'SCALE_MODE', 'NUMBERS']);
+const LINE_CHART_CHANGES = new Set([...LINE_CHART_FIELDS, 'COLOR', 'SCALE', 'SIZE']);
 const BOARD_CHANGES = new Set(['TABLE', 'WIDTH', 'HEIGHT', 'ROWS', 'SIZE']);
 
 const LINE_CHANGES = new Set([
@@ -770,6 +773,18 @@ export function readBarChartFromBlock(block) {
     colours: block.getFieldValue('COLOURS'),
     material: block.getFieldValue('MATERIAL'),
     layout: block.getFieldValue('LAYOUT'),
+    scale: block.getFieldValue('SCALE_MODE') === 'UNIT' ? readNumberInput(block, 'SCALE', 1) : null,
+    numbers: block.getFieldValue('NUMBERS') !== 'FALSE',
+    size: readNumberInput(block, 'SIZE', 1),
+  };
+}
+
+export function readLineChartFromBlock(block) {
+  return {
+    table: tableRefOf(block),
+    labels: block.getFieldValue('LABELS'),
+    sizes: block.getFieldValue('SIZES'),
+    color: readColourFromInputOrShadow(block, 'COLOR').value ?? LINE_CHART_COLOUR,
     scale: block.getFieldValue('SCALE_MODE') === 'UNIT' ? readNumberInput(block, 'SCALE', 1) : null,
     numbers: block.getFieldValue('NUMBERS') !== 'FALSE',
     size: readNumberInput(block, 'SIZE', 1),
@@ -1625,6 +1640,15 @@ function handlePrimitiveGeometryChange(mesh, block, changed) {
     case 'create_bar_chart': {
       if (BAR_CHANGES.has(changed)) {
         flock.setBarChartShape(mesh, readBarChartFromBlock(block));
+        if (changed === 'SIZE') mesh.scaling.set(1, 1, 1);
+        repositionPrimitiveFromBlock();
+      }
+      break;
+    }
+
+    case 'create_line_chart': {
+      if (LINE_CHART_CHANGES.has(changed)) {
+        flock.setLineChartShape(mesh, readLineChartFromBlock(block));
         if (changed === 'SIZE') mesh.scaling.set(1, 1, 1);
         repositionPrimitiveFromBlock();
       }
@@ -2578,6 +2602,8 @@ export function updateMeshFromBlock(meshesOrMesh, block, changeEvent) {
     } else if (block.type === 'create_pictogram' && PICTOGRAM_FIELDS.has(changeEvent.name)) {
       changed = changeEvent.name;
     } else if (block.type === 'create_bar_chart' && BAR_FIELDS.has(changeEvent.name)) {
+      changed = changeEvent.name;
+    } else if (block.type === 'create_line_chart' && LINE_CHART_FIELDS.has(changeEvent.name)) {
       changed = changeEvent.name;
     } else if (block.type === 'create_board' && changeEvent.name === 'TABLE') {
       changed = 'TABLE';

@@ -3,7 +3,12 @@ import { tableFlyoutBlocks } from '../toolbox.js';
 import { tableColumnInfo } from '../blocks/tables.js';
 
 const STEP_X = 6;
-const STEPPED_TYPES = new Set(['create_pie_chart', 'create_pictogram', 'create_bar_chart']);
+const STEPPED_TYPES = new Set([
+  'create_pie_chart',
+  'create_pictogram',
+  'create_bar_chart',
+  'create_line_chart',
+]);
 
 export const TABLE_DISPLAYS = [
   {
@@ -41,6 +46,14 @@ export const TABLE_DISPLAYS = [
       ['rect', { x: 5, y: 11, width: 3.5, height: 10 }],
       ['rect', { x: 10.25, y: 5, width: 3.5, height: 16 }],
       ['rect', { x: 15.5, y: 14, width: 3.5, height: 7 }],
+    ],
+  },
+  {
+    type: 'create_line_chart',
+    label: 'table_display_line_chart',
+    icon: [
+      ['path', { d: 'M3 21h18' }],
+      ['path', { d: 'M4 17l5-6 4 3 7-9' }],
     ],
   },
   {

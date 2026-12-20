@@ -409,6 +409,8 @@ export default {
     'añadir gráfico circular %1 que muestra %2 etiquetas: %3 cantidad: %4 colores: %5 \nradio: %6 grosor: %7 %11 x: %8 y: %9 z: %10', // ai
   create_bar_chart:
     'añadir gráfico de barras %1 que muestra %2 etiquetas: %3 cantidad: %4 colores: %5 material: %6 \ndisposición: %7 escala: %8 %9 %10 números: %11 \ntamaño: %12 %16 x: %13 y: %14 z: %15', // ai
+  create_line_chart:
+    'añadir gráfico de líneas %1 que muestra %2 etiquetas: %3 cantidad: %4 color: %5 \nescala: %6 %7 %8 números: %9 \ntamaño: %10 %14 x: %11 y: %12 z: %13', // ai
   table_add_row: 'añadir fila a %1 %2 %3 %4 %5', // ai
   table_add_row_end_option: 'al final', // ai
   table_add_row_at_option: 'en la fila', // ai
@@ -1325,6 +1327,7 @@ export default {
   tree_heights_ui: 'Altura de los árboles', // ai
   how_i_get_to_school_ui: 'Cómo voy a la escuela', // ai
   bird_survey_ui: 'Censo de aves', // ai
+  edinburgh_temperatures_ui: 'Temperaturas de Edimburgo', // ai
   reaction_time_ui: 'Prueba de tiempo de reacción', // ai
   hut_builder_ui: 'Constructor de cabañas', // ai
   tally_counting_ui: 'Contar con palotes', // ai
@@ -1541,6 +1544,8 @@ export default {
   pictogram_shape_disc: 'disco', // ai
   create_bar_chart_tooltip:
     'Añade un gráfico de barras 3D de una tabla. Cada etiqueta tiene una barra. Su longitud es la cantidad de una columna de números o de contar filas. Pon una escala para comparar gráficos. Cambia cuando cambia la tabla.', // ai
+  create_line_chart_tooltip:
+    'Añade un gráfico de líneas 3D de una tabla. Cada etiqueta tiene un punto, en el orden de la tabla, unidos por una línea. Su altura es la cantidad de una columna de números o de contar filas. Las cantidades bajo cero van por debajo de la base. Pon una escala para comparar gráficos. Cambia cuando cambia la tabla.', // ai
   table_from_tooltip:
     'Una copia de otra tabla, hecha de nuevo cada vez que empieza el proyecto. Los pasos de dentro cambian la copia, nunca el original. No se guarda nada de ella.', // ai
   table_create_tooltip:
@@ -1772,6 +1777,8 @@ export default {
   table_display_pie_chart: 'Gráfico circular', // ai
   table_display_pictogram: 'Pictograma', // ai
   table_display_bar_chart: 'Gráfico de barras', // ai
+  table_display_line_chart: 'Gráfico de líneas', // ai
+  chart_row_heading: 'Fila', // ai
   table_display_collection: 'Colección', // ai
   table_editor_sort: 'Ordenar por %1, %2', // ai
   table_editor_sort_column: 'Ordenar por una columna', // ai

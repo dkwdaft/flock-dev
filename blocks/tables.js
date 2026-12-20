@@ -29,6 +29,7 @@ import {
   pictogramColumnDefaults,
 } from '../api/pictogramgeometry.js';
 import { BAR_LAYOUTS, barColumnDefaults } from '../api/bargeometry.js';
+import { lineChartColumnDefaults } from '../api/linechartgeometry.js';
 import { NO_LINK, TABLE_COPIES_TYPE, copyColumnDefaults } from '../api/copies.js';
 import { isProjectLoading } from '../main/projectLoading.js';
 import {
@@ -348,6 +349,8 @@ export const PICTOGRAM_TYPE = 'create_pictogram';
 const PICTOGRAM_COLUMN_FIELDS = ['LABELS', 'SIZES', 'EMOJI', 'COLOURS', 'MATERIAL'];
 export const BAR_CHART_TYPE = 'create_bar_chart';
 const BAR_COLUMN_FIELDS = ['LABELS', 'SIZES', 'COLOURS', 'MATERIAL'];
+export const LINE_CHART_TYPE = 'create_line_chart';
+const LINE_CHART_COLUMN_FIELDS = ['LABELS', 'SIZES'];
 const COPY_COLUMN_FIELDS = [
   'WIDTH',
   'HEIGHT',
@@ -364,6 +367,7 @@ const CHART_COLUMN_FIELDS = {
   [PIE_CHART_TYPE]: PIE_COLUMN_FIELDS,
   [PICTOGRAM_TYPE]: PICTOGRAM_COLUMN_FIELDS,
   [BAR_CHART_TYPE]: BAR_COLUMN_FIELDS,
+  [LINE_CHART_TYPE]: LINE_CHART_COLUMN_FIELDS,
   [TABLE_COPIES_TYPE]: COPY_COLUMN_FIELDS,
 };
 
@@ -461,6 +465,12 @@ const CHART_FILLS = {
     'pictogram',
   ],
   [BAR_CHART_TYPE]: [barColumnDefaults, BAR_COLUMN_FIELDS, PICTOGRAM_SPECIALS, 'bar'],
+  [LINE_CHART_TYPE]: [
+    lineChartColumnDefaults,
+    LINE_CHART_COLUMN_FIELDS,
+    { ...PICTOGRAM_SPECIALS, LABELS: [PICTOGRAM_NONE] },
+    'chart',
+  ],
 };
 
 function handleChartEvent(block, event) {
@@ -1048,6 +1058,55 @@ export function defineTableBlocks() {
           name: 'LAYOUT',
           options: BAR_LAYOUTS.map((layout) => [getOption(`copies_${layout}`), layout]),
         },
+        {
+          type: 'field_dropdown',
+          name: 'SCALE_MODE',
+          options: ['AUTO', 'UNIT'].map((value) => [getOption(`copies_scale_${value}`), value]),
+        },
+        { type: 'input_dummy', name: 'SCALE_ROW' },
+        { type: 'input_value', name: 'SCALE', check: 'Number' },
+        { type: 'field_checkbox', name: 'NUMBERS', checked: true },
+        { type: 'input_value', name: 'SIZE', check: 'Number' },
+        { type: 'input_value', name: 'X', check: 'Number' },
+        { type: 'input_value', name: 'Y', check: 'Number' },
+        { type: 'input_value', name: 'Z', check: 'Number' },
+        { type: 'field_pick_position', name: 'PICK_POSITION' },
+      ],
+      previousStatement: null,
+      nextStatement: null,
+    }),
+    function () {
+      this.getInput('SCALE').connection.setShadowState({ type: 'math_number', fields: { NUM: 1 } });
+      const showScale = (mode) => {
+        this.getInput('SCALE').setVisible(mode === 'UNIT');
+        if (this.rendered) this.queueRender();
+        return mode;
+      };
+      this.getField('SCALE_MODE').setValidator(showScale);
+      showScale(this.getFieldValue('SCALE_MODE'));
+      registerBlockHandler(this, (changeEvent) => handleChartEvent(this, changeEvent));
+      addDoMutatorWithToggleBehavior(this);
+      addInitialTransformRows(this);
+    }
+  );
+
+  defineTableBlock(
+    LINE_CHART_TYPE,
+    (block) => ({
+      args0: [
+        { type: 'field_variable', name: 'ID_VAR', variable: nextVariableName(block, 'chart') },
+        tableField(),
+        {
+          type: CHART_COLUMN_FIELD,
+          name: 'LABELS',
+          special: { value: PICTOGRAM_NONE, label: 'copies_link_none' },
+        },
+        {
+          type: CHART_COLUMN_FIELD,
+          name: 'SIZES',
+          special: { value: PIE_COUNT_ROWS, label: 'pie_count_rows' },
+        },
+        { type: 'input_value', name: 'COLOR', check: 'Colour' },
         {
           type: 'field_dropdown',
           name: 'SCALE_MODE',

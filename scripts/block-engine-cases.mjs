@@ -881,6 +881,53 @@ export const cases = {
       { name: 'Votes', id: 'v_Votes', type: 'Table' },
     ],
   },
+  line_chart: {
+    ...project(
+      ['chart'],
+      [
+        start(
+          {
+            type: 'table_create',
+            fields: { VAR: { id: 'v_Weather' } },
+            extraState: { columns: ['Month', 'Temp'] },
+          },
+          {
+            type: 'table_add_row',
+            fields: { TABLE: { id: 'v_Weather' }, POSITION: 'END' },
+            inputs: { VALUES: list(txt('Jan'), num(-2)) },
+          },
+          {
+            type: 'table_add_row',
+            fields: { TABLE: { id: 'v_Weather' }, POSITION: 'END' },
+            inputs: { VALUES: list(txt('Feb'), num(5)) },
+          },
+          {
+            type: 'create_line_chart',
+            fields: {
+              ID_VAR: varRef('chart'),
+              TABLE: { id: 'v_Weather' },
+              LABELS: 'Month',
+              SIZES: 'Temp',
+              SCALE_MODE: 'UNIT',
+              NUMBERS: 'TRUE',
+            },
+            inputs: {
+              COLOR: { shadow: { type: 'colour', fields: { COLOR: '#ef476f' } } },
+              SCALE: num(2),
+              SIZE: num(1),
+              X: num(0),
+              Y: num(1),
+              Z: num(2),
+            },
+          }
+        ),
+      ]
+    ),
+    variables: [
+      { name: 'chart', id: 'v_chart' },
+      { name: 'Weather', id: 'v_Weather', type: 'Table' },
+    ],
+  },
   board_screen: {
     ...project(
       ['board'],

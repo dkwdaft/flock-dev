@@ -8,6 +8,7 @@ import { translate } from './main/translation.js';
 import { pieColumnDefaults } from './api/piegeometry.js';
 import { pictogramColumnDefaults } from './api/pictogramgeometry.js';
 import { barColumnDefaults } from './api/bargeometry.js';
+import { LINE_CHART_COLOUR, lineChartColumnDefaults } from './api/linechartgeometry.js';
 import { copyColumnDefaults } from './api/copies.js';
 import { showVariableShadows } from './blocks/monitorOptions.js';
 
@@ -4711,6 +4712,20 @@ export function tableFlyoutBlocks(
       keyword: 'bar',
       fields: { TABLE, LAYOUT: 'STACK', SCALE_MODE: 'AUTO', ...barColumnDefaults(specs) },
       inputs: {
+        SCALE: numberShadow(1),
+        SIZE: numberShadow(1),
+        X: numberShadow(0),
+        Y: numberShadow(0),
+        Z: numberShadow(0),
+      },
+    },
+    {
+      kind: 'block',
+      type: 'create_line_chart',
+      keyword: 'graph',
+      fields: { TABLE, SCALE_MODE: 'AUTO', ...lineChartColumnDefaults(specs) },
+      inputs: {
+        COLOR: { shadow: { type: 'colour', fields: { COLOR: LINE_CHART_COLOUR } } },
         SCALE: numberShadow(1),
         SIZE: numberShadow(1),
         X: numberShadow(0),

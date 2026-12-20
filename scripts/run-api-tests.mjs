@@ -172,6 +172,11 @@ const AVAILABLE_SUITES = [
     pattern: '@bargeometry',
   },
   {
+    id: 'linechartgeometry',
+    name: 'Line Chart Geometry Tests',
+    pattern: '@linechartgeometry',
+  },
+  {
     id: 'terrain',
     name: 'Terrain From Table Tests',
     pattern: '@terrain',

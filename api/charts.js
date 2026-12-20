@@ -24,6 +24,13 @@ import {
   pictogramRows,
 } from './pictogramgeometry.js';
 import { BAR_LAYOUTS, BAR_SIZE, barLayout, barRows } from './bargeometry.js';
+import {
+  LINE_CHART_COLOUR,
+  LINE_CHART_SIZE,
+  LINE_CHART_WIDTH,
+  lineChartLayout,
+  lineChartRows,
+} from './linechartgeometry.js';
 import { copyScale } from './copies.js';
 import { TEXTURE_TILE_SIZE } from '../config.js';
 import {
@@ -388,7 +395,7 @@ function sizeRowLabels(pic) {
   const across = (Math.abs(worldScale.x) + Math.abs(worldScale.y)) / 2 || 1;
   const font = labelPixels();
   const near = view.depth <= LABEL_HIDE_DISTANCE;
-  const front = -iconDepth(pic.shape, pic.size) / 2;
+  const front = pic.front ?? -iconDepth(pic.shape, pic.size) / 2;
   basePoint ??= new flock.BABYLON.Vector3();
   let widest = 0;
   for (const label of pic.labelParts) {
@@ -443,7 +450,10 @@ function updatePictogramTwin(pic, rows) {
     pic.twinId,
     {
       caption: tableLabel(pic.table),
-      columns: [pic.labelColumn, columnHeading(pic)],
+      columns: [
+        pic.labelColumn === PICTOGRAM_NONE ? translate('chart_row_heading') : pic.labelColumn,
+        columnHeading(pic),
+      ],
       rows: rows.map((row) => [rowName(row), amountText(row.value)]),
       footer: rows.length ? '' : translate('board_no_table'),
     },
@@ -655,6 +665,88 @@ function readBarChartOptions(bar, options) {
   if ('numbers' in options) bar.numbers = options.numbers !== false;
 }
 
+function keepChartBounds(chart) {
+  const { BABYLON } = flock;
+  const mesh = chart.mesh;
+  const refresh = mesh.refreshBoundingInfo.bind(mesh);
+  mesh.refreshBoundingInfo = (...args) => {
+    refresh(...args);
+    const layout = chart.layout;
+    if (!layout) return mesh;
+    const depth = (LINE_CHART_WIDTH * chart.size) / 2;
+    const { minimum, maximum } = mesh.getBoundingInfo();
+    const info = new BABYLON.BoundingInfo(
+      BABYLON.Vector3.Minimize(minimum, new BABYLON.Vector3(layout.start, layout.bottom, -depth)),
+      BABYLON.Vector3.Maximize(
+        maximum,
+        new BABYLON.Vector3(layout.start + layout.width, layout.top, depth)
+      ),
+      mesh.getWorldMatrix()
+    );
+    mesh.setBoundingInfo(info);
+    return mesh;
+  };
+}
+
+function buildLineChart(chart) {
+  const found = lineChartRows(pieData(chart), {
+    labels: chart.labelColumn,
+    sizes: chart.sizes,
+  });
+  const key = JSON.stringify([
+    chart.table,
+    chart.labelColumn,
+    chart.sizes,
+    found.map((row) => [row.label, row.value, row.ticked]),
+    chart.scale,
+    chart.size,
+    chart.numbers,
+  ]);
+  if (key === chart.builtKey) return;
+  chart.builtKey = key;
+
+  const layout = lineChartLayout(found, {
+    size: chart.size,
+    scale: chart.scale,
+    numbers: chart.numbers,
+  });
+  const mesh = chart.mesh;
+  const width = LINE_CHART_WIDTH * chart.size;
+  const kept = mesh.metadata?.line;
+  const settings = kept
+    ? { ...kept, points: layout.points, widths: [width] }
+    : flock.lineSettings({ points: layout.points, color: chart.colour, width });
+  chart.rows = found;
+  chart.layout = layout;
+  flock.setLineShape(mesh, settings);
+
+  clearLabels(chart);
+  const labelled = chart.labelColumn !== PICTOGRAM_NONE;
+  chart.labelParts = [
+    ...(labelled ? found : []).map((row, i) =>
+      addPictogramLabel(chart, `label${i}`, shortLabel(rowName(row)), layout.labels[i])
+    ),
+    ...layout.numbers.map((place, i) =>
+      addPictogramLabel(chart, `number${i}`, amountText(place.value), place)
+    ),
+  ];
+  sizeRowLabels(chart);
+  updatePictogramTwin(chart, found);
+}
+
+function readLineChartOptions(chart, options) {
+  if ('table' in options) chart.table = String(options.table ?? '');
+  if ('labels' in options) chart.labelColumn = String(options.labels ?? '');
+  if ('sizes' in options) chart.sizes = String(options.sizes ?? PIE_COUNT_ROWS);
+  if ('color' in options) chart.colour = options.color ?? LINE_CHART_COLOUR;
+  if ('scale' in options) chart.scale = copyScale(options.scale);
+  if ('size' in options) {
+    chart.size = size(options.size, LINE_CHART_SIZE);
+    chart.front = -LINE_CHART_WIDTH * chart.size;
+  }
+  if ('numbers' in options) chart.numbers = options.numbers !== false;
+}
+
 export const flockCharts = {
   isPieChart(mesh) {
     return charts.get(mesh)?.kind === 'pie';
@@ -666,6 +758,10 @@ export const flockCharts = {
 
   isBarChart(mesh) {
     return charts.get(mesh)?.kind === 'bar';
+  },
+
+  isLineChart(mesh) {
+    return charts.get(mesh)?.kind === 'line';
   },
 
   _applyPieColours(mesh, colorInput) {
@@ -712,6 +808,91 @@ export const flockCharts = {
     readBarChartOptions(bar, options);
     followTable(bar);
     buildBarChart(bar);
+  },
+
+  setLineChartShape(mesh, options = {}) {
+    const chart = charts.get(mesh);
+    if (chart?.kind !== 'line') return;
+    readLineChartOptions(chart, options);
+    followTable(chart);
+    buildLineChart(chart);
+    if ('color' in options) flock.changeLineColor(mesh, chart.colour);
+  },
+
+  createLineChart(
+    chartId,
+    {
+      table = '',
+      labels = '',
+      sizes = PIE_COUNT_ROWS,
+      color = LINE_CHART_COLOUR,
+      scale = null,
+      numbers = true,
+      size: chartSize = LINE_CHART_SIZE,
+      position = [0, 0, 0],
+      rotation = null,
+      callback = null,
+      hasDo = false,
+    } = {}
+  ) {
+    const parsed = flock._parseObjectId(chartId, 'createLineChart');
+    if (!parsed) return null;
+    const { scene } = flock;
+
+    let blockKey;
+    [chartId, blockKey] = parsed;
+    const groupName = chartId;
+    chartId = flock._reserveName(chartId);
+
+    if (flock.maxMeshesReached()) return null;
+    flock._recycleOldestByKey(blockKey);
+
+    const mesh = flock._createGreasedLine(chartId);
+    mesh.metadata = { lineChart: true };
+    const chart = {
+      kind: 'line',
+      mesh,
+      labelTag: 'lineChartLabel',
+      labelParts: [],
+      rows: [],
+      twinId: `line:${mesh.uniqueId}`,
+      isShown: () => flock._isShown(mesh),
+      setShown: (shown) => flock._setShown(mesh, shown),
+    };
+    readLineChartOptions(chart, {
+      table,
+      labels,
+      sizes,
+      color,
+      scale,
+      numbers,
+      size: chartSize,
+    });
+    chart.rebuild = () => buildLineChart(chart);
+    charts.set(mesh, chart);
+    keepChartBounds(chart);
+    buildLineChart(chart);
+    chart.sizer = scene.onBeforeRenderObservable.add(() => sizeRowLabels(chart));
+
+    flock.initializeMesh(mesh, position, null, 'LineChart', 1, false, { rotation });
+    flock._finishGreasedLine(mesh, blockKey);
+
+    stopObserving ??= observeTables(tableChanged);
+    const enabledObserver = mesh.onEnabledStateChangedObservable.add((enabled) =>
+      setUIControlHidden(chart.twinId, !enabled)
+    );
+    chart.cleanup = () => mesh.onEnabledStateChangedObservable.remove(enabledObserver);
+    mesh.onDisposeObservable.add(() => removeChart(chart));
+    setUIControlHidden(chart.twinId, !mesh.isEnabled());
+    whenFontReady(chart);
+
+    flock._awaitDo(mesh, hasDo);
+    followTable(chart);
+    flock.announceMeshReady(mesh.name, groupName);
+    flock._registerInstance(blockKey, mesh.name, mesh);
+
+    if (callback) requestAnimationFrame(() => callback());
+    return mesh.name;
   },
 
   createBarChart(

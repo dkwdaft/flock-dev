@@ -18,6 +18,7 @@ import {
 } from '../api/piegeometry.js';
 import { PICTOGRAM_EACH, PICTOGRAM_NONE, PICTOGRAM_SIZE } from '../api/pictogramgeometry.js';
 import { BAR_SIZE } from '../api/bargeometry.js';
+import { LINE_CHART_COLOUR, LINE_CHART_SIZE } from '../api/linechartgeometry.js';
 
 export function registerTablesGenerators(javascriptGenerator) {
   const value = (block, name, fallback) =>
@@ -119,6 +120,21 @@ export function registerTablesGenerators(javascriptGenerator) {
       ...(fixed ? [`scale: ${value(block, 'SCALE', '1')}`] : []),
       `numbers: ${block.getFieldValue('NUMBERS') !== 'FALSE'}`,
       `size: ${value(block, 'SIZE', String(BAR_SIZE))}`,
+      `position: ${getPositionTuple(block)}`,
+    ]);
+  };
+
+  javascriptGenerator.forBlock['create_line_chart'] = function (block) {
+    const field = (name, fallback) => JSON.stringify(block.getFieldValue(name) ?? fallback);
+    const fixed = block.getFieldValue('SCALE_MODE') === 'UNIT';
+    return createMesh(block, 'LineChart', [
+      `table: ${tableVar(block)}`,
+      `labels: ${field('LABELS', '')}`,
+      `sizes: ${field('SIZES', PIE_COUNT_ROWS)}`,
+      `color: ${value(block, 'COLOR', JSON.stringify(LINE_CHART_COLOUR))}`,
+      ...(fixed ? [`scale: ${value(block, 'SCALE', '1')}`] : []),
+      `numbers: ${block.getFieldValue('NUMBERS') !== 'FALSE'}`,
+      `size: ${value(block, 'SIZE', String(LINE_CHART_SIZE))}`,
       `position: ${getPositionTuple(block)}`,
     ]);
   };

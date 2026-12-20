@@ -111,6 +111,12 @@ const ALL_EXAMPLES = [
     feature: 'dataScience',
   },
   {
+    i18nKey: 'edinburgh_temperatures',
+    file: 'examples/edinburgh_temperatures.flock',
+    category: 'data',
+    feature: 'dataScience',
+  },
+  {
     i18nKey: 'tree_heights',
     file: 'examples/tree_heights.flock',
     category: 'data',
