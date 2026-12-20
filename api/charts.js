@@ -70,6 +70,9 @@ const size = (value, fallback) => {
   return Number.isFinite(number) && number > 0 ? number : fallback;
 };
 
+const chartKey = (chart, parts) =>
+  JSON.stringify([chart.table, chart.labelColumn, chart.sizes, ...parts]);
+
 function pieData(pie) {
   return liveTable(pie.table) ?? { columns: [], rows: [] };
 }
@@ -188,8 +191,7 @@ function build(pie) {
     sizes: pie.sizes,
     colours: pie.colours,
   });
-  const key = JSON.stringify([
-    pie.table,
+  const key = chartKey(pie, [
     slices.map((slice) => [slice.label, slice.value, slice.colour]),
     pie.radius,
     pie.thickness,
@@ -476,8 +478,7 @@ function buildPictogram(pic) {
     material: pic.material,
   });
   const rows = found.length ? found : [emptyRow()];
-  const key = JSON.stringify([
-    pic.table,
+  const key = chartKey(pic, [
     rows.map((row) => [row.label, row.value, row.emoji, row.colour, row.material]),
     pic.shape,
     pic.arrangement,
@@ -591,8 +592,7 @@ function buildBarChart(bar) {
   });
   const drawn = found.some((row) => row.value > 0);
   const rows = drawn ? found : [emptyRow()];
-  const key = JSON.stringify([
-    bar.table,
+  const key = chartKey(bar, [
     found.map((row) => [row.label, row.value, row.colour, row.material, row.ticked]),
     bar.arrangement,
     bar.scale,
@@ -693,10 +693,7 @@ function buildLineChart(chart) {
     labels: chart.labelColumn,
     sizes: chart.sizes,
   });
-  const key = JSON.stringify([
-    chart.table,
-    chart.labelColumn,
-    chart.sizes,
+  const key = chartKey(chart, [
     found.map((row) => [row.label, row.value, row.ticked]),
     chart.scale,
     chart.size,
