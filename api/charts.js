@@ -744,6 +744,93 @@ function readLineChartOptions(chart, options) {
   if ('numbers' in options) chart.numbers = options.numbers !== false;
 }
 
+function readPieOptions(pie, options) {
+  if ('table' in options) pie.table = String(options.table ?? '');
+  if ('labels' in options) pie.labelColumn = String(options.labels ?? '');
+  if ('sizes' in options) pie.sizes = String(options.sizes ?? PIE_COUNT_ROWS);
+  if ('colours' in options) pie.colours = String(options.colours ?? PIE_DEFAULT_COLOURS);
+  if ('radius' in options) pie.radius = size(options.radius, PIE_RADIUS);
+  if ('thickness' in options) pie.thickness = size(options.thickness, PIE_THICKNESS);
+}
+
+function pieMaterial(name) {
+  const { BABYLON } = flock;
+  const material = new BABYLON.StandardMaterial(`${name}_material`, flock.scene);
+  material.diffuseColor = BABYLON.Color3.White();
+  material.specularColor = new BABYLON.Color3(0.15, 0.15, 0.15);
+  return material;
+}
+
+function finishSolidChart(mesh, blockKey, material) {
+  const { BABYLON, scene } = flock;
+  mesh.material = material;
+  mesh.metadata.blockKey = blockKey;
+  mesh.metadata.sectionOwner = flock._currentSection;
+  mesh.metadata.sharedMaterial = false;
+  mesh.metadata.sharedGeometry = false;
+  flock.deferBody(mesh, (target) =>
+    flock.applyPhysics(target, new BABYLON.PhysicsShapeConvexHull(target, scene))
+  );
+  mesh.metadata.physicsShapeType = 'CONVEX_HULL';
+}
+
+function createChart(
+  chartId,
+  apiName,
+  { position = [0, 0, 0], rotation = null, callback = null, hasDo = false },
+  spec
+) {
+  const parsed = flock._parseObjectId(chartId, apiName);
+  if (!parsed) return null;
+  const { BABYLON, scene } = flock;
+
+  let [name, blockKey] = parsed;
+  const groupName = name;
+  name = flock._reserveName(name);
+
+  if (flock.maxMeshesReached()) return null;
+  flock._recycleOldestByKey(blockKey);
+
+  const mesh = spec.mesh ? spec.mesh(name) : new BABYLON.Mesh(name, scene);
+  mesh.metadata = { [spec.flag]: true };
+  const chart = {
+    kind: spec.kind,
+    mesh,
+    labelParts: [],
+    twinId: `${spec.kind}:${mesh.uniqueId}`,
+    isShown: () => flock._isShown(mesh),
+    setShown: (shown) => flock._setShown(mesh, shown),
+    ...spec.fields(name),
+  };
+  spec.read(chart);
+  chart.rebuild = () => spec.build(chart);
+  charts.set(mesh, chart);
+  spec.prepare?.(chart);
+  spec.build(chart);
+  const sizeChartLabels = spec.sizeLabels ?? sizeRowLabels;
+  chart.sizer = scene.onBeforeRenderObservable.add(() => sizeChartLabels(chart));
+
+  flock.initializeMesh(mesh, position, null, spec.type, 1, false, { rotation });
+  spec.finish(chart, blockKey, name);
+
+  stopObserving ??= observeTables(tableChanged);
+  const enabledObserver = mesh.onEnabledStateChangedObservable.add((enabled) =>
+    setUIControlHidden(chart.twinId, !enabled)
+  );
+  chart.cleanup = () => mesh.onEnabledStateChangedObservable.remove(enabledObserver);
+  mesh.onDisposeObservable.add(() => removeChart(chart));
+  setUIControlHidden(chart.twinId, !mesh.isEnabled());
+  whenFontReady(chart);
+
+  flock._awaitDo(mesh, hasDo);
+  followTable(chart);
+  flock.announceMeshReady(mesh.name, groupName);
+  flock._registerInstance(blockKey, mesh.name, mesh);
+
+  if (callback) requestAnimationFrame(() => callback());
+  return mesh.name;
+}
+
 export const flockCharts = {
   isPieChart(mesh) {
     return charts.get(mesh)?.kind === 'pie';
@@ -781,12 +868,7 @@ export const flockCharts = {
   setPieChartShape(mesh, options = {}) {
     const pie = charts.get(mesh);
     if (pie?.kind !== 'pie') return;
-    if ('table' in options) pie.table = String(options.table ?? '');
-    if ('labels' in options) pie.labelColumn = String(options.labels ?? '');
-    if ('sizes' in options) pie.sizes = String(options.sizes ?? PIE_COUNT_ROWS);
-    if ('colours' in options) pie.colours = String(options.colours ?? PIE_DEFAULT_COLOURS);
-    if ('radius' in options) pie.radius = size(options.radius, PIE_RADIUS);
-    if ('thickness' in options) pie.thickness = size(options.thickness, PIE_THICKNESS);
+    readPieOptions(pie, options);
     followTable(pie);
     build(pie);
   },
@@ -826,70 +908,29 @@ export const flockCharts = {
       scale = null,
       numbers = true,
       size: chartSize = LINE_CHART_SIZE,
-      position = [0, 0, 0],
-      rotation = null,
-      callback = null,
-      hasDo = false,
+      ...placing
     } = {}
   ) {
-    const parsed = flock._parseObjectId(chartId, 'createLineChart');
-    if (!parsed) return null;
-    const { scene } = flock;
-
-    let blockKey;
-    [chartId, blockKey] = parsed;
-    const groupName = chartId;
-    chartId = flock._reserveName(chartId);
-
-    if (flock.maxMeshesReached()) return null;
-    flock._recycleOldestByKey(blockKey);
-
-    const mesh = flock._createGreasedLine(chartId);
-    mesh.metadata = { lineChart: true };
-    const chart = {
+    return createChart(chartId, 'createLineChart', placing, {
       kind: 'line',
-      mesh,
-      labelTag: 'lineChartLabel',
-      labelParts: [],
-      rows: [],
-      twinId: `line:${mesh.uniqueId}`,
-      isShown: () => flock._isShown(mesh),
-      setShown: (shown) => flock._setShown(mesh, shown),
-    };
-    readLineChartOptions(chart, {
-      table,
-      labels,
-      sizes,
-      color,
-      scale,
-      numbers,
-      size: chartSize,
+      flag: 'lineChart',
+      type: 'LineChart',
+      mesh: (name) => flock._createGreasedLine(name),
+      fields: () => ({ labelTag: 'lineChartLabel', rows: [] }),
+      read: (chart) =>
+        readLineChartOptions(chart, {
+          table,
+          labels,
+          sizes,
+          color,
+          scale,
+          numbers,
+          size: chartSize,
+        }),
+      prepare: keepChartBounds,
+      build: buildLineChart,
+      finish: (chart, blockKey) => flock._finishGreasedLine(chart.mesh, blockKey),
     });
-    chart.rebuild = () => buildLineChart(chart);
-    charts.set(mesh, chart);
-    keepChartBounds(chart);
-    buildLineChart(chart);
-    chart.sizer = scene.onBeforeRenderObservable.add(() => sizeRowLabels(chart));
-
-    flock.initializeMesh(mesh, position, null, 'LineChart', 1, false, { rotation });
-    flock._finishGreasedLine(mesh, blockKey);
-
-    stopObserving ??= observeTables(tableChanged);
-    const enabledObserver = mesh.onEnabledStateChangedObservable.add((enabled) =>
-      setUIControlHidden(chart.twinId, !enabled)
-    );
-    chart.cleanup = () => mesh.onEnabledStateChangedObservable.remove(enabledObserver);
-    mesh.onDisposeObservable.add(() => removeChart(chart));
-    setUIControlHidden(chart.twinId, !mesh.isEnabled());
-    whenFontReady(chart);
-
-    flock._awaitDo(mesh, hasDo);
-    followTable(chart);
-    flock.announceMeshReady(mesh.name, groupName);
-    flock._registerInstance(blockKey, mesh.name, mesh);
-
-    if (callback) requestAnimationFrame(() => callback());
-    return mesh.name;
   },
 
   createBarChart(
@@ -904,86 +945,36 @@ export const flockCharts = {
       scale = null,
       numbers = true,
       size: barSize = BAR_SIZE,
-      position = [0, 0, 0],
-      rotation = null,
-      callback = null,
-      hasDo = false,
+      ...placing
     } = {}
   ) {
-    const parsed = flock._parseObjectId(barId, 'createBarChart');
-    if (!parsed) return null;
-    const { BABYLON, scene } = flock;
-
-    let blockKey;
-    [barId, blockKey] = parsed;
-    const groupName = barId;
-    barId = flock._reserveName(barId);
-
-    if (flock.maxMeshesReached()) return null;
-    flock._recycleOldestByKey(blockKey);
-
-    const mesh = new BABYLON.Mesh(barId, scene);
-    mesh.metadata = { barChart: true };
-    const multi = new BABYLON.MultiMaterial(`${barId}_materials`, scene);
-    const bar = {
+    return createChart(barId, 'createBarChart', placing, {
       kind: 'bar',
-      mesh,
-      multi,
-      shape: 'cube',
-      labelTag: 'barLabel',
-      labelParts: [],
-      rows: [],
-      rowIndex: [],
-      override: null,
-      twinId: `bar:${mesh.uniqueId}`,
-      isShown: () => flock._isShown(mesh),
-      setShown: (shown) => flock._setShown(mesh, shown),
-    };
-    readBarChartOptions(bar, {
-      table,
-      labels,
-      sizes,
-      colours,
-      material,
-      layout,
-      scale,
-      numbers,
-      size: barSize,
+      flag: 'barChart',
+      type: 'BarChart',
+      fields: (name) => ({
+        multi: new flock.BABYLON.MultiMaterial(`${name}_materials`, flock.scene),
+        shape: 'cube',
+        labelTag: 'barLabel',
+        rows: [],
+        rowIndex: [],
+        override: null,
+      }),
+      read: (bar) =>
+        readBarChartOptions(bar, {
+          table,
+          labels,
+          sizes,
+          colours,
+          material,
+          layout,
+          scale,
+          numbers,
+          size: barSize,
+        }),
+      build: buildBarChart,
+      finish: (bar, blockKey) => finishSolidChart(bar.mesh, blockKey, bar.multi),
     });
-    bar.rebuild = () => buildBarChart(bar);
-    charts.set(mesh, bar);
-    buildBarChart(bar);
-    bar.sizer = scene.onBeforeRenderObservable.add(() => sizeRowLabels(bar));
-
-    flock.initializeMesh(mesh, position, null, 'BarChart', 1, false, { rotation });
-    mesh.material = multi;
-
-    mesh.metadata.blockKey = blockKey;
-    mesh.metadata.sectionOwner = flock._currentSection;
-    mesh.metadata.sharedMaterial = false;
-    mesh.metadata.sharedGeometry = false;
-
-    flock.deferBody(mesh, (target) =>
-      flock.applyPhysics(target, new BABYLON.PhysicsShapeConvexHull(target, scene))
-    );
-    mesh.metadata.physicsShapeType = 'CONVEX_HULL';
-
-    stopObserving ??= observeTables(tableChanged);
-    const enabledObserver = mesh.onEnabledStateChangedObservable.add((enabled) =>
-      setUIControlHidden(bar.twinId, !enabled)
-    );
-    bar.cleanup = () => mesh.onEnabledStateChangedObservable.remove(enabledObserver);
-    mesh.onDisposeObservable.add(() => removeChart(bar));
-    setUIControlHidden(bar.twinId, !mesh.isEnabled());
-    whenFontReady(bar);
-
-    flock._awaitDo(mesh, hasDo);
-    followTable(bar);
-    flock.announceMeshReady(mesh.name, groupName);
-    flock._registerInstance(blockKey, mesh.name, mesh);
-
-    if (callback) requestAnimationFrame(() => callback());
-    return mesh.name;
   },
 
   createPictogram(
@@ -1000,88 +991,40 @@ export const flockCharts = {
       numbers = true,
       each = PICTOGRAM_EACH,
       size: iconSize = PICTOGRAM_SIZE,
-      position = [0, 0, 0],
-      rotation = null,
-      callback = null,
-      hasDo = false,
+      ...placing
     } = {}
   ) {
-    const parsed = flock._parseObjectId(pictogramId, 'createPictogram');
-    if (!parsed) return null;
-    const { BABYLON, scene } = flock;
-
-    let blockKey;
-    [pictogramId, blockKey] = parsed;
-    const groupName = pictogramId;
-    pictogramId = flock._reserveName(pictogramId);
-
-    if (flock.maxMeshesReached()) return null;
-    flock._recycleOldestByKey(blockKey);
-
-    const mesh = new BABYLON.Mesh(pictogramId, scene);
-    mesh.metadata = { pictogram: true };
-    const multi = new BABYLON.MultiMaterial(`${pictogramId}_materials`, scene);
-    const pic = {
+    return createChart(pictogramId, 'createPictogram', placing, {
       kind: 'pictogram',
-      mesh,
-      multi,
-      labelParts: [],
-      rows: [],
-      rowIndex: [],
-      emojiMaterials: new Map(),
-      override: null,
-      twinId: `pictogram:${mesh.uniqueId}`,
-      isShown: () => flock._isShown(mesh),
-      setShown: (shown) => flock._setShown(mesh, shown),
-    };
-    readPictogramOptions(pic, {
-      table,
-      labels,
-      sizes,
-      emoji,
-      colours,
-      material,
-      shape,
-      layout,
-      numbers,
-      each,
-      size: iconSize,
+      flag: 'pictogram',
+      type: 'Pictogram',
+      fields: (name) => ({
+        multi: new flock.BABYLON.MultiMaterial(`${name}_materials`, flock.scene),
+        rows: [],
+        rowIndex: [],
+        emojiMaterials: new Map(),
+        override: null,
+      }),
+      read: (pic) =>
+        readPictogramOptions(pic, {
+          table,
+          labels,
+          sizes,
+          emoji,
+          colours,
+          material,
+          shape,
+          layout,
+          numbers,
+          each,
+          size: iconSize,
+        }),
+      prepare: (pic) => {
+        pic.dispose = () => pruneEmojiMaterials(pic, new Set());
+      },
+      build: buildPictogram,
+      finish: (pic, blockKey) => finishSolidChart(pic.mesh, blockKey, pic.multi),
     });
-    pic.rebuild = () => buildPictogram(pic);
-    pic.dispose = () => pruneEmojiMaterials(pic, new Set());
-    charts.set(mesh, pic);
-    buildPictogram(pic);
-    pic.sizer = scene.onBeforeRenderObservable.add(() => sizeRowLabels(pic));
-
-    flock.initializeMesh(mesh, position, null, 'Pictogram', 1, false, { rotation });
-    mesh.material = multi;
-
-    mesh.metadata.blockKey = blockKey;
-    mesh.metadata.sectionOwner = flock._currentSection;
-    mesh.metadata.sharedMaterial = false;
-    mesh.metadata.sharedGeometry = false;
-
-    flock.deferBody(mesh, (target) =>
-      flock.applyPhysics(target, new BABYLON.PhysicsShapeConvexHull(target, scene))
-    );
-    mesh.metadata.physicsShapeType = 'CONVEX_HULL';
-
-    stopObserving ??= observeTables(tableChanged);
-    const enabledObserver = mesh.onEnabledStateChangedObservable.add((enabled) =>
-      setUIControlHidden(pic.twinId, !enabled)
-    );
-    pic.cleanup = () => mesh.onEnabledStateChangedObservable.remove(enabledObserver);
-    mesh.onDisposeObservable.add(() => removeChart(pic));
-    setUIControlHidden(pic.twinId, !mesh.isEnabled());
-    whenFontReady(pic);
-
-    flock._awaitDo(mesh, hasDo);
-    followTable(pic);
-    flock.announceMeshReady(mesh.name, groupName);
-    flock._registerInstance(blockKey, mesh.name, mesh);
-
-    if (callback) requestAnimationFrame(() => callback());
-    return mesh.name;
   },
 
   createPieChart(
@@ -1093,80 +1036,19 @@ export const flockCharts = {
       colours = PIE_DEFAULT_COLOURS,
       radius = PIE_RADIUS,
       thickness = PIE_THICKNESS,
-      position = [0, 0, 0],
-      rotation = null,
-      callback = null,
-      hasDo = false,
+      ...placing
     } = {}
   ) {
-    const parsed = flock._parseObjectId(pieId, 'createPieChart');
-    if (!parsed) return null;
-    const { BABYLON, scene } = flock;
-
-    let blockKey;
-    [pieId, blockKey] = parsed;
-    const groupName = pieId;
-    pieId = flock._reserveName(pieId);
-
-    if (flock.maxMeshesReached()) return null;
-    flock._recycleOldestByKey(blockKey);
-
-    const mesh = new BABYLON.Mesh(pieId, scene);
-    mesh.metadata = { pieChart: true };
-    const pie = {
+    return createChart(pieId, 'createPieChart', placing, {
       kind: 'pie',
-      mesh,
-      table: String(table ?? ''),
-      labelColumn: String(labels ?? ''),
-      sizes: String(sizes ?? PIE_COUNT_ROWS),
-      colours: String(colours ?? PIE_DEFAULT_COLOURS),
-      radius: size(radius, PIE_RADIUS),
-      thickness: size(thickness, PIE_THICKNESS),
-      labelParts: [],
-      slices: [],
-      sliceIndex: [],
-      twinId: `pie:${mesh.uniqueId}`,
-      isShown: () => flock._isShown(mesh),
-      setShown: (shown) => flock._setShown(mesh, shown),
-    };
-    pie.rebuild = () => build(pie);
-    charts.set(mesh, pie);
-    build(pie);
-    pie.sizer = scene.onBeforeRenderObservable.add(() => sizeLabels(pie));
-    watchSliceClicks(pie);
-
-    flock.initializeMesh(mesh, position, null, 'PieChart', 1, false, { rotation });
-
-    const material = new BABYLON.StandardMaterial(`${pieId}_material`, scene);
-    material.diffuseColor = BABYLON.Color3.White();
-    material.specularColor = new BABYLON.Color3(0.15, 0.15, 0.15);
-    mesh.material = material;
-
-    mesh.metadata.blockKey = blockKey;
-    mesh.metadata.sectionOwner = flock._currentSection;
-    mesh.metadata.sharedMaterial = false;
-    mesh.metadata.sharedGeometry = false;
-
-    flock.deferBody(mesh, (target) =>
-      flock.applyPhysics(target, new BABYLON.PhysicsShapeConvexHull(target, scene))
-    );
-    mesh.metadata.physicsShapeType = 'CONVEX_HULL';
-
-    stopObserving ??= observeTables(tableChanged);
-    const enabledObserver = mesh.onEnabledStateChangedObservable.add((enabled) =>
-      setUIControlHidden(pie.twinId, !enabled)
-    );
-    pie.cleanup = () => mesh.onEnabledStateChangedObservable.remove(enabledObserver);
-    mesh.onDisposeObservable.add(() => removeChart(pie));
-    setUIControlHidden(pie.twinId, !mesh.isEnabled());
-    whenFontReady(pie);
-
-    flock._awaitDo(mesh, hasDo);
-    followTable(pie);
-    flock.announceMeshReady(mesh.name, groupName);
-    flock._registerInstance(blockKey, mesh.name, mesh);
-
-    if (callback) requestAnimationFrame(() => callback());
-    return mesh.name;
+      flag: 'pieChart',
+      type: 'PieChart',
+      fields: () => ({ slices: [], sliceIndex: [] }),
+      read: (pie) => readPieOptions(pie, { table, labels, sizes, colours, radius, thickness }),
+      build,
+      sizeLabels,
+      prepare: watchSliceClicks,
+      finish: (pie, blockKey, name) => finishSolidChart(pie.mesh, blockKey, pieMaterial(name)),
+    });
   },
 };
