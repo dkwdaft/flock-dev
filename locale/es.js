@@ -1548,7 +1548,7 @@ export default {
   pictogram_shape_cube: 'cubo', // ai
   pictogram_shape_disc: 'disco', // ai
   create_bar_chart_tooltip:
-    'Añade un gráfico de barras 3D de una tabla. Cada etiqueta tiene una barra. Su longitud es la cantidad de una columna de números o de contar filas. Pon una escala para comparar gráficos. Cambia cuando cambia la tabla.', // ai
+    'Añade un gráfico de barras 3D de una tabla. Cada etiqueta tiene una barra. Su longitud es la cantidad de una columna de números o de contar filas. Las cantidades bajo cero van hacia el otro lado de la base. Pon una escala para comparar gráficos. Cambia cuando cambia la tabla.', // ai
   create_line_chart_tooltip:
     'Añade un gráfico de líneas 3D de una tabla. Cada etiqueta tiene un punto, en el orden de la tabla, unidos por una línea. Su altura es la cantidad de una columna de números o de contar filas. Las cantidades bajo cero van por debajo de la base. Pon una escala para comparar gráficos. Cambia cuando cambia la tabla.', // ai
   table_from_tooltip:

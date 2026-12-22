@@ -1675,7 +1675,7 @@ export default {
   pictogram_shape_cube: 'cube',
   pictogram_shape_disc: 'disc',
   create_bar_chart_tooltip:
-    'Add a 3D bar chart of a table. Each label gets one bar. Its length is the amount from a number column, or from counting rows. Set a scale to compare charts. It changes when the table changes.',
+    'Add a 3D bar chart of a table. Each label gets one bar. Its length is the amount from a number column, or from counting rows. Amounts below zero go the other way from the base. Set a scale to compare charts. It changes when the table changes.',
   create_line_chart_tooltip:
     'Add a 3D line chart of a table. Each label gets one point, in table order, joined by a line. Its height is the amount from a number column, or from counting rows. Amounts below zero go below the base. Set a scale to compare charts. It changes when the table changes.',
   table_add_row_tooltip:

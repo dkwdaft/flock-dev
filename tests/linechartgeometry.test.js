@@ -87,7 +87,15 @@ export function runLineChartGeometryTests() {
       expect(layout.bottom).to.equal(-5);
       expect(layout.top).to.equal(5);
       expect(layout.numbers.map((n) => n.value)).to.deep.equal([-6, -4, -2, 0, 2, 4, 6]);
-      expect(layout.labels.every((label) => label.y === -5)).to.equal(true);
+      expect(layout.labels.every((label) => label.y === -6)).to.equal(true);
+      expect(layout.axes.category.y).to.equal(-6);
+    });
+
+    it('keeps points and numbers finite for the largest amounts', function () {
+      const layout = lineChartLayout(rows(1e308, -1e308));
+      expect(layout.points.map(([, y]) => y)).to.deep.equal([2.5, -2.5]);
+      expect(layout.numbers.length).to.be.within(2, 12);
+      expect(layout.numbers.every((n) => Number.isFinite(n.y))).to.equal(true);
     });
 
     it('uses a fixed scale, falling back to auto when it would be too long', function () {

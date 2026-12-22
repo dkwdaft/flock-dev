@@ -1,17 +1,12 @@
-import { columnIndex, PIE_COUNT_ROWS, PIE_PALETTE, sizeOf } from './piegeometry.js';
+import { addAmounts, columnIndex, PIE_COUNT_ROWS, PIE_PALETTE, sizeOf } from './piegeometry.js';
 import { PICTOGRAM_NONE, ROW_STEP } from './pictogramgeometry.js';
-import { BAR_LENGTH, tickStep } from './bargeometry.js';
+import { scaleMarks, unitsPer } from './bargeometry.js';
 import { MAX_LINE_POINTS } from './linegeometry.js';
-import { MAX_DATA_LENGTH } from '../config.js';
 import { drawnLines } from './axisgeometry.js';
 
 export const LINE_CHART_SIZE = 1;
 export const LINE_CHART_WIDTH = 0.15;
 export const LINE_CHART_COLOUR = PIE_PALETTE[1];
-
-const EPSILON = 1e-9;
-
-const tidy = (value) => Number(value.toPrecision(12));
 
 export function lineChartColumnDefaults(specs) {
   const names = specs.map((spec) => spec?.name).filter((name) => typeof name === 'string');
@@ -43,7 +38,7 @@ export function lineChartRows(table, { labels, sizes } = {}) {
     if (!Number.isFinite(value)) continue;
     const entry = byLabel.get(label);
     if (entry) {
-      entry.value += value;
+      entry.value = addAmounts(entry.value, value);
     } else if (byLabel.size < MAX_LINE_POINTS) {
       const made = { label, value };
       if (typeof raw === 'boolean') made.ticked = raw;
@@ -61,9 +56,7 @@ export function lineChartLayout(
   const step = size * ROW_STEP;
   const low = Math.min(0, ...rows.map((row) => row.value));
   const high = Math.max(0, ...rows.map((row) => row.value));
-  const extent = high - low;
-  const fits = Number.isFinite(scale) && scale > 0 && extent / scale <= MAX_DATA_LENGTH;
-  const per = fits ? scale : extent / (BAR_LENGTH * size) || 1;
+  const per = unitsPer({ low, high, size, scale });
   const width = Math.max(size, (count - 1) * step + size);
   const start = -width / 2;
   const along = (r) => start + r * step + size / 2;
@@ -76,26 +69,24 @@ export function lineChartLayout(
       [x + size / 2, y, 0],
     ];
   }
-  const labels = rows.map((_, r) => ({
-    x: along(r),
-    y: low / per,
-    side: 'below',
-    room: step * Math.SQRT1_2,
+  const whole = rows.every((row) => Number.isInteger(row.value));
+  const marks = showNumbers && high > low ? scaleMarks({ low, high, per, whole }) : [];
+  const numbers = marks.map(({ value, along: y, room }) => ({
+    value,
+    room,
+    x: start,
+    y,
+    side: 'left',
   }));
-  const numbers = [];
-  if (showNumbers && extent > 0) {
-    const whole = rows.every((row) => Number.isInteger(row.value));
-    const tick = tickStep(extent, whole);
-    const first = Math.floor(low / tick + EPSILON);
-    const last = Math.ceil(high / tick - EPSILON);
-    for (let i = first; i <= last; i++) {
-      const value = tidy(i * tick);
-      numbers.push({ value, room: tick / per, x: start, y: value / per, side: 'left' });
-    }
-  }
   const ends = [low, high, ...numbers.map((n) => n.value)].map((value) => value / per);
   const bottom = Math.min(...ends);
   const top = Math.max(...ends);
+  const labels = rows.map((_, r) => ({
+    x: along(r),
+    y: bottom,
+    side: 'below',
+    room: step * Math.SQRT1_2,
+  }));
   const room = step;
   const axes = showAxes
     ? {
@@ -106,7 +97,7 @@ export function lineChartLayout(
         value: { x: start, y: top, side: 'above', align: 'end', clear: true, room, title: true },
         category: {
           x: start + width / 2,
-          y: low / per,
+          y: bottom,
           side: 'below',
           flat: true,
           clear: true,

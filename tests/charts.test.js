@@ -1095,6 +1095,30 @@ export function runChartsTests(flock) {
       expect(bounds.minimumWorld.x + bounds.maximumWorld.x).to.be.closeTo(0, 1e-6);
     });
 
+    it('draws negative amounts below the base and lists them', async function () {
+      const mesh = bar({ scale: 1 });
+      expect(box(mesh).minimumWorld.y).to.be.closeTo(0, 1e-6);
+      flock.addTableRow('Votes', ['Fish', -2]);
+      await settle();
+      expect(box(mesh).minimumWorld.y).to.be.closeTo(-2, 1e-6);
+      expect(box(mesh).maximumWorld.y).to.be.closeTo(3, 1e-6);
+      expect(twinRows(mesh).at(-1)).to.deep.equal(['Fish', '-2']);
+
+      const fresh = bar({ scale: 1 });
+      expect(box(fresh).minimumWorld.y).to.be.closeTo(0, 1e-6);
+      expect(box(fresh).maximumWorld.y).to.be.closeTo(5, 1e-6);
+    });
+
+    it('draws a chart whose amounts are all negative', function () {
+      flock.createTable('Cold', ['Day', 'Temp'], []);
+      flock.addTableRow('Cold', ['Mon', -3]);
+      const mesh = bar({ table: 'Cold', labels: 'Day', sizes: 'Temp' });
+      expect(parts(mesh, 'label')).to.have.length(1);
+      expect(box(mesh).minimum.y).to.be.closeTo(-5, 1e-6);
+      expect(box(mesh).maximum.y).to.be.closeTo(0, 1e-6);
+      expect(twinRows(mesh)).to.deep.equal([['Mon', '-3']]);
+    });
+
     it('uses a fixed scale so charts can be compared', function () {
       expect(box(bar({ scale: 0.5 })).maximumWorld.y).to.be.closeTo(6, 1e-6);
     });

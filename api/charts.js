@@ -792,7 +792,7 @@ function buildBarChart(bar) {
     colours: bar.colours,
     material: bar.material,
   });
-  const drawn = found.some((row) => row.value > 0);
+  const drawn = found.some((row) => row.value !== 0);
   const rows = drawn ? found : [emptyRow()];
   const key = chartKey(bar, [
     found.map((row) => [row.label, row.value, row.colour, row.material, row.ticked]),

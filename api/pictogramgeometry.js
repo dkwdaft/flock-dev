@@ -2,6 +2,7 @@ import { normaliseColourInput } from '../blocks/colourvalidation.js';
 import { normaliseEmoji } from '../blocks/emoji.js';
 import { materialFile } from './tables.js';
 import {
+  addAmounts,
   columnIndex,
   MAX_PIE_SLICES,
   paletteColours,
@@ -53,7 +54,8 @@ export function pictogramRows(
     emoji = PICTOGRAM_NONE,
     colours = PIE_DEFAULT_COLOURS,
     material = PICTOGRAM_NONE,
-    zero = false,
+    signed = false,
+    most = MAX_PIE_SLICES,
   } = {}
 ) {
   const columns = Array.isArray(table?.columns) ? table.columns.map(String) : [];
@@ -74,11 +76,11 @@ export function pictogramRows(
     const label = String(raw ?? '').trim();
     if (label === '') continue;
     const value = counting ? 1 : sizeOf(row[sizeAt]);
-    if (!Number.isFinite(value) || value < 0 || (value === 0 && !zero)) continue;
+    if (!Number.isFinite(value) || (value <= 0 && !signed)) continue;
     const entry = byLabel.get(label);
     if (entry) {
-      entry.value += value;
-    } else if (byLabel.size < MAX_PIE_SLICES) {
+      entry.value = addAmounts(entry.value, value);
+    } else if (byLabel.size < most) {
       const cell = (at) => (at === -1 ? '' : String(row[at] ?? ''));
       const made = {
         label,

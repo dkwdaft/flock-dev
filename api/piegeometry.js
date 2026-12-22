@@ -35,6 +35,8 @@ export function sizeOf(value) {
   return Number(value);
 }
 
+export const addAmounts = (a, b) => Math.max(-Number.MAX_VALUE, Math.min(Number.MAX_VALUE, a + b));
+
 export function paletteColours(count) {
   const colours = Array.from({ length: count }, (_, i) => PIE_PALETTE[i % PIE_PALETTE.length]);
   if (count > 1 && colours[count - 1] === colours[0]) {
