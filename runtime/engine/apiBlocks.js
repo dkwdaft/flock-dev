@@ -1221,6 +1221,7 @@ export function registerApiExecutors(map) {
       opt.input('radius', 'RADIUS', PIE_RADIUS),
       opt.input('thickness', 'THICKNESS', PIE_THICKNESS),
       opt.tuple('position'),
+      opt.input('title', 'TITLE', ''),
     ])(block, c)
   );
   define('create_pictogram', (block, c) =>
@@ -1237,6 +1238,7 @@ export function registerApiExecutors(map) {
       opt.constant('material', block.getFieldValue('MATERIAL') ?? PICTOGRAM_NONE),
       opt.input('size', 'SIZE', PICTOGRAM_SIZE),
       opt.tuple('position'),
+      opt.input('title', 'TITLE', ''),
     ])(block, c)
   );
   const axisTitle = (block, option, name) => {
@@ -1261,6 +1263,7 @@ export function registerApiExecutors(map) {
       ...axisTitle(block, 'amountTitle', 'AMOUNT_TITLE'),
       opt.input('size', 'SIZE', BAR_SIZE),
       opt.tuple('position'),
+      opt.input('title', 'TITLE', ''),
     ])(block, c)
   );
   define('create_line_chart', (block, c) =>
@@ -1276,6 +1279,7 @@ export function registerApiExecutors(map) {
       ...axisTitle(block, 'amountTitle', 'AMOUNT_TITLE'),
       opt.input('size', 'SIZE', LINE_CHART_SIZE),
       opt.tuple('position'),
+      opt.input('title', 'TITLE', ''),
     ])(block, c)
   );
   define('table_add_row', (block, c) =>

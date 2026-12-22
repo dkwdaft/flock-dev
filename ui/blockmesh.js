@@ -103,13 +103,13 @@ const LATE_BOUND_CREATE_TYPES = new Set([
 ]);
 
 const PIE_FIELDS = new Set(['TABLE', 'LABELS', 'SIZES', 'COLOURS']);
-const PIE_CHANGES = new Set([...PIE_FIELDS, 'RADIUS', 'THICKNESS']);
+const PIE_CHANGES = new Set([...PIE_FIELDS, 'TITLE', 'RADIUS', 'THICKNESS']);
 const PICTOGRAM_FIELDS = new Set(['TABLE', 'LABELS', 'SIZES', 'SHAPE', 'LAYOUT', 'NUMBERS', 'EMOJI', 'COLOURS', 'MATERIAL']);
-const PICTOGRAM_CHANGES = new Set([...PICTOGRAM_FIELDS, 'EACH', 'SIZE']);
+const PICTOGRAM_CHANGES = new Set([...PICTOGRAM_FIELDS, 'TITLE', 'EACH', 'SIZE']);
 const BAR_FIELDS = new Set(['TABLE', 'LABELS', 'SIZES', 'COLOURS', 'MATERIAL', 'LAYOUT', 'SCALE_MODE', 'NUMBERS', 'AXES', 'LABELS_TITLE', 'AMOUNT_TITLE']);
-const BAR_CHANGES = new Set([...BAR_FIELDS, 'SCALE', 'SIZE', 'LABELS_TITLE_TEXT', 'AMOUNT_TITLE_TEXT']);
+const BAR_CHANGES = new Set([...BAR_FIELDS, 'TITLE', 'SCALE', 'SIZE', 'LABELS_TITLE_TEXT', 'AMOUNT_TITLE_TEXT']);
 const LINE_CHART_FIELDS = new Set(['TABLE', 'LABELS', 'SIZES', 'SCALE_MODE', 'NUMBERS', 'AXES', 'LABELS_TITLE', 'AMOUNT_TITLE']);
-const LINE_CHART_CHANGES = new Set([...LINE_CHART_FIELDS, 'COLOR', 'SCALE', 'SIZE', 'LABELS_TITLE_TEXT', 'AMOUNT_TITLE_TEXT']);
+const LINE_CHART_CHANGES = new Set([...LINE_CHART_FIELDS, 'TITLE', 'COLOR', 'SCALE', 'SIZE', 'LABELS_TITLE_TEXT', 'AMOUNT_TITLE_TEXT']);
 const BOARD_CHANGES = new Set(['TABLE', 'WIDTH', 'HEIGHT', 'ROWS', 'SIZE']);
 
 const LINE_CHANGES = new Set([
@@ -752,6 +752,7 @@ function readBoardFromBlock(block) {
 export function readPictogramFromBlock(block) {
   return {
     table: tableRefOf(block),
+    ...literalText(block, 'TITLE', 'title'),
     labels: block.getFieldValue('LABELS'),
     sizes: block.getFieldValue('SIZES'),
     each: readNumberInput(block, 'EACH', 1),
@@ -765,6 +766,14 @@ export function readPictogramFromBlock(block) {
   };
 }
 
+function literalText(block, inputName, option) {
+  const source = block.getInputTargetBlock(inputName);
+  if (!source) return { [option]: '' };
+  if (source.type === 'text') return { [option]: source.getFieldValue('TEXT') };
+  if (source.type === 'math_number') return { [option]: source.getFieldValue('NUM') };
+  return {};
+}
+
 function readAxisTitles(block) {
   const titles = {};
   for (const [option, name] of [
@@ -772,11 +781,7 @@ function readAxisTitles(block) {
     ['amountTitle', 'AMOUNT_TITLE'],
   ]) {
     titles[option] = block.getFieldValue(name);
-    const source = block.getInputTargetBlock(`${name}_TEXT`);
-    const text = `${option}Text`;
-    if (!source) titles[text] = '';
-    else if (source.type === 'text') titles[text] = source.getFieldValue('TEXT');
-    else if (source.type === 'math_number') titles[text] = source.getFieldValue('NUM');
+    Object.assign(titles, literalText(block, `${name}_TEXT`, `${option}Text`));
   }
   return titles;
 }
@@ -784,6 +789,7 @@ function readAxisTitles(block) {
 export function readBarChartFromBlock(block) {
   return {
     table: tableRefOf(block),
+    ...literalText(block, 'TITLE', 'title'),
     labels: block.getFieldValue('LABELS'),
     sizes: block.getFieldValue('SIZES'),
     colours: block.getFieldValue('COLOURS'),
@@ -800,6 +806,7 @@ export function readBarChartFromBlock(block) {
 export function readLineChartFromBlock(block) {
   return {
     table: tableRefOf(block),
+    ...literalText(block, 'TITLE', 'title'),
     labels: block.getFieldValue('LABELS'),
     sizes: block.getFieldValue('SIZES'),
     color: readColourFromInputOrShadow(block, 'COLOR').value ?? LINE_CHART_COLOUR,
@@ -814,6 +821,7 @@ export function readLineChartFromBlock(block) {
 export function readPieFromBlock(block) {
   return {
     table: tableRefOf(block),
+    ...literalText(block, 'TITLE', 'title'),
     labels: block.getFieldValue('LABELS'),
     sizes: block.getFieldValue('SIZES'),
     colours: block.getFieldValue('COLOURS'),

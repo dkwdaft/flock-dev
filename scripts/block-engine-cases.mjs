@@ -784,7 +784,7 @@ export const cases = {
               SIZES: 'Count',
               COLOURS: '__default__',
             },
-            inputs: { RADIUS: num(2), THICKNESS: num(0.6), X: num(0), Y: num(1), Z: num(2) },
+            inputs: { TITLE: txt('My chart'), RADIUS: num(2), THICKNESS: num(0.6), X: num(0), Y: num(1), Z: num(2) },
           }
         ),
       ]
@@ -828,7 +828,7 @@ export const cases = {
               COLOURS: '__default__',
               MATERIAL: '__none__',
             },
-            inputs: { EACH: num(1), SIZE: num(1), X: num(0), Y: num(1), Z: num(2) },
+            inputs: { TITLE: txt('My chart'), EACH: num(1), SIZE: num(1), X: num(0), Y: num(1), Z: num(2) },
           }
         ),
       ]
@@ -872,7 +872,7 @@ export const cases = {
               NUMBERS: 'TRUE',
               AXES: 'FALSE',
             },
-            inputs: { SCALE: num(2), SIZE: num(1), X: num(0), Y: num(1), Z: num(2) },
+            inputs: { TITLE: txt('My chart'), SCALE: num(2), SIZE: num(1), X: num(0), Y: num(1), Z: num(2) },
           }
         ),
       ]
@@ -915,7 +915,7 @@ export const cases = {
               LABELS_TITLE: 'NONE',
               AMOUNT_TITLE: 'CUSTOM',
             },
-            inputs: {
+            inputs: { TITLE: txt('My chart'),
               COLOR: { shadow: { type: 'colour', fields: { COLOR: '#ef476f' } } },
               SCALE: num(2),
               AMOUNT_TITLE_TEXT: txt('Degrees'),

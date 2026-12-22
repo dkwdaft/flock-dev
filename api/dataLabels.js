@@ -37,15 +37,15 @@ export function clusterParts(text) {
 
 let graphemes = null;
 
-export function shortLabel(text) {
+export function shortLabel(text, most = MAX_LABEL_CHARACTERS) {
   const value = String(text ?? '');
-  if (value.length <= MAX_LABEL_CHARACTERS) return value;
+  if (value.length <= most) return value;
   graphemes ??= globalThis.Intl?.Segmenter
     ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
     : { segment: clusterParts };
   const parts = [];
   for (const { segment } of graphemes.segment(value)) {
-    if (parts.length === MAX_LABEL_CHARACTERS) return `${parts.join('').trimEnd()}…`;
+    if (parts.length === most) return `${parts.join('').trimEnd()}…`;
     parts.push(segment);
   }
   return value;

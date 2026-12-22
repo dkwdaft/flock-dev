@@ -493,6 +493,11 @@ function handleChartEvent(block, event) {
   handleBlockChange(block, event, prefix);
 }
 
+const chartTitleArg = { type: 'input_value', name: 'TITLE', check: ['String', 'Number'] };
+
+const setTextShadow = (block, name) =>
+  block.getInput(name).connection.setShadowState({ type: 'text', fields: { TEXT: '' } });
+
 const axisTitleArgs = (name) => [
   {
     type: 'field_dropdown',
@@ -529,10 +534,8 @@ function initAxisChart(block) {
     }
     refresh();
   };
-  for (const name of titles) {
-    block
-      .getInput(`${name}_TEXT`)
-      .connection.setShadowState({ type: 'text', fields: { TEXT: '' } });
+  for (const name of ['TITLE', ...titles.map((title) => `${title}_TEXT`)]) {
+    setTextShadow(block, name);
   }
   for (const name of ['AXES', ...titles]) {
     block.getField(name).setValidator((value) => {
@@ -1034,11 +1037,13 @@ export function defineTableBlocks() {
         { type: 'input_value', name: 'Y', check: 'Number' },
         { type: 'input_value', name: 'Z', check: 'Number' },
         { type: 'field_pick_position', name: 'PICK_POSITION' },
+        chartTitleArg,
       ],
       previousStatement: null,
       nextStatement: null,
     }),
     function () {
+      setTextShadow(this, 'TITLE');
       registerBlockHandler(this, (changeEvent) => handleChartEvent(this, changeEvent));
       addDoMutatorWithToggleBehavior(this);
       addInitialTransformRows(this);
@@ -1090,11 +1095,13 @@ export function defineTableBlocks() {
           options: PICTOGRAM_LAYOUTS.map((layout) => [getOption(`copies_${layout}`), layout]),
         },
         { type: 'field_checkbox', name: 'NUMBERS', checked: true },
+        chartTitleArg,
       ],
       previousStatement: null,
       nextStatement: null,
     }),
     function () {
+      setTextShadow(this, 'TITLE');
       registerBlockHandler(this, (changeEvent) => handleChartEvent(this, changeEvent));
       addDoMutatorWithToggleBehavior(this);
       addInitialTransformRows(this);
@@ -1136,7 +1143,7 @@ export function defineTableBlocks() {
         { type: 'input_dummy', name: 'SCALE_ROW' },
         { type: 'input_value', name: 'SCALE', check: 'Number' },
         { type: 'field_checkbox', name: 'NUMBERS', checked: true },
-        { type: 'field_checkbox', name: 'AXES', checked: true },
+        { type: 'field_checkbox', name: 'AXES', checked: false },
         { type: 'input_dummy', name: 'AXES_ROW' },
         { type: 'input_end_row', name: 'TITLES_ROW' },
         ...axisTitleArgs('LABELS_TITLE'),
@@ -1146,6 +1153,7 @@ export function defineTableBlocks() {
         { type: 'input_value', name: 'Y', check: 'Number' },
         { type: 'input_value', name: 'Z', check: 'Number' },
         { type: 'field_pick_position', name: 'PICK_POSITION' },
+        chartTitleArg,
       ],
       previousStatement: null,
       nextStatement: null,
@@ -1180,7 +1188,7 @@ export function defineTableBlocks() {
         { type: 'input_dummy', name: 'SCALE_ROW' },
         { type: 'input_value', name: 'SCALE', check: 'Number' },
         { type: 'field_checkbox', name: 'NUMBERS', checked: true },
-        { type: 'field_checkbox', name: 'AXES', checked: true },
+        { type: 'field_checkbox', name: 'AXES', checked: false },
         { type: 'input_dummy', name: 'AXES_ROW' },
         { type: 'input_end_row', name: 'TITLES_ROW' },
         ...axisTitleArgs('LABELS_TITLE'),
@@ -1190,6 +1198,7 @@ export function defineTableBlocks() {
         { type: 'input_value', name: 'Y', check: 'Number' },
         { type: 'input_value', name: 'Z', check: 'Number' },
         { type: 'field_pick_position', name: 'PICK_POSITION' },
+        chartTitleArg,
       ],
       previousStatement: null,
       nextStatement: null,

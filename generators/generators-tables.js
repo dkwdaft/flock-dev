@@ -86,6 +86,7 @@ export function registerTablesGenerators(javascriptGenerator) {
       `radius: ${value(block, 'RADIUS', String(PIE_RADIUS))}`,
       `thickness: ${value(block, 'THICKNESS', String(PIE_THICKNESS))}`,
       `position: ${getPositionTuple(block)}`,
+      `title: ${value(block, 'TITLE', '""')}`,
     ]);
   };
 
@@ -104,6 +105,7 @@ export function registerTablesGenerators(javascriptGenerator) {
       `material: ${field('MATERIAL', PICTOGRAM_NONE)}`,
       `size: ${value(block, 'SIZE', String(PICTOGRAM_SIZE))}`,
       `position: ${getPositionTuple(block)}`,
+      `title: ${value(block, 'TITLE', '""')}`,
     ]);
   };
 
@@ -132,6 +134,7 @@ export function registerTablesGenerators(javascriptGenerator) {
       ...axisTitle(block, 'amountTitle', 'AMOUNT_TITLE'),
       `size: ${value(block, 'SIZE', String(BAR_SIZE))}`,
       `position: ${getPositionTuple(block)}`,
+      `title: ${value(block, 'TITLE', '""')}`,
     ]);
   };
 
@@ -150,6 +153,7 @@ export function registerTablesGenerators(javascriptGenerator) {
       ...axisTitle(block, 'amountTitle', 'AMOUNT_TITLE'),
       `size: ${value(block, 'SIZE', String(LINE_CHART_SIZE))}`,
       `position: ${getPositionTuple(block)}`,
+      `title: ${value(block, 'TITLE', '""')}`,
     ]);
   };
 

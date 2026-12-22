@@ -469,13 +469,13 @@ export default {
   create_board:
     'add board %1 showing %2 %3 width: %4 height: %5 rows: %6 size: %11 \n%10 x: %7 y: %8 z: %9',
   create_pictogram:
-    'add pictogram %1 showing %2 labels: %3 amount: %4 each icon: %5 \nlayout: %15 shape: %6 emoji: %7 color: %8 material: %9 numbers: %16 \nsize: %10 %14 x: %11 y: %12 z: %13',
+    'add pictogram %1 showing %2 labels: %3 amount: %4 each icon: %5 \ntitle: %17 layout: %15 shape: %6 emoji: %7 color: %8 material: %9 numbers: %16 \nsize: %10 %14 x: %11 y: %12 z: %13',
   create_pie_chart:
-    'add pie chart %1 showing %2 labels: %3 amount: %4 colors: %5 \nradius: %6 thickness: %7 %11 x: %8 y: %9 z: %10',
+    'add pie chart %1 showing %2 labels: %3 amount: %4 colors: %5 \ntitle: %12 radius: %6 thickness: %7 %11 x: %8 y: %9 z: %10',
   create_bar_chart:
-    'add bar chart %1 showing %2 labels: %3 amount: %4 colors: %5 material: %6 \nlayout: %7 scale: %8 %9 %10 numbers: %11 axes: %12 %13 %14 x title: %15 %16 %17 y title: %18 %19 %20 \nsize: %21 %25 x: %22 y: %23 z: %24',
+    'add bar chart %1 showing %2 labels: %3 amount: %4 colors: %5 material: %6 \ntitle: %26 layout: %7 scale: %8 %9 %10 numbers: %11 axes: %12 %13 %14 x title: %15 %16 %17 y title: %18 %19 %20 \nsize: %21 %25 x: %22 y: %23 z: %24',
   create_line_chart:
-    'add line chart %1 showing %2 labels: %3 amount: %4 color: %5 \nscale: %6 %7 %8 numbers: %9 axes: %10 %11 %12 x title: %13 %14 %15 y title: %16 %17 %18 \nsize: %19 %23 x: %20 y: %21 z: %22',
+    'add line chart %1 showing %2 labels: %3 amount: %4 color: %5 \ntitle: %24 scale: %6 %7 %8 numbers: %9 axes: %10 %11 %12 x title: %13 %14 %15 y title: %16 %17 %18 \nsize: %19 %23 x: %20 y: %21 z: %22',
   table_add_row: 'add row to %1 %2 %3 %4 %5',
   table_add_row_end_option: 'at end',
   table_add_row_at_option: 'at row',

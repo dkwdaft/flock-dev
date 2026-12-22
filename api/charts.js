@@ -74,7 +74,7 @@ const size = (value, fallback) => {
 };
 
 const chartKey = (chart, parts) =>
-  JSON.stringify([chart.table, chart.labelColumn, chart.sizes, ...parts]);
+  JSON.stringify([chart.table, chart.labelColumn, chart.sizes, chart.title, ...parts]);
 
 function pieData(pie) {
   return liveTable(pie.table) ?? { columns: [], rows: [] };
@@ -120,6 +120,45 @@ function addLabel(pie, slice, index) {
   return Object.assign(label, { slice });
 }
 
+const TITLE_FONT_SHARE = 1.2;
+const TITLE_ROOM = 2;
+const TITLE_VIEW_SHARE = 0.9;
+const TITLE_NUDGE_SHARE = 0.25;
+const MAX_TITLE_CHARACTERS = 60;
+
+function readChartTitle(chart, options) {
+  if ('title' in options) chart.title = String(options.title ?? '').trim();
+}
+
+function chartTitle(chart, place) {
+  if (!chart.title) return [];
+  const label = addPictogramLabel(
+    chart,
+    'title',
+    shortLabel(chart.title, MAX_TITLE_CHARACTERS),
+    place
+  );
+  return [Object.assign(label, { fontShare: TITLE_FONT_SHARE })];
+}
+
+function topTitle(chart, top) {
+  return chartTitle(chart, {
+    x: chart.layout.start + chart.layout.width / 2,
+    y: top,
+    start: chart.layout.start,
+    side: 'above',
+    clear: true,
+    room: chart.size * TITLE_ROOM,
+    title: true,
+    main: true,
+  });
+}
+
+const meshTop = (mesh) => mesh.getBoundingInfo().boundingBox.maximum.y;
+
+const viewUnit = (label, unit, engine) =>
+  unit * Math.min(1, (engine.getRenderWidth() * TITLE_VIEW_SHARE) / label.layout.bubbleWidth);
+
 let worldScale = null;
 let basePoint = null;
 
@@ -135,7 +174,12 @@ function sizeLabels(pie) {
   const across = (Math.abs(worldScale.x) + Math.abs(worldScale.y)) / 2 || 1;
   const font = labelPixels();
   const near = view.depth <= LABEL_HIDE_DISTANCE;
+  let top = pie.radius;
   for (const label of pie.labelParts) {
+    if (label.place) {
+      placePieTitle(pie, label, { top, font, near, view, across, camera, engine });
+      continue;
+    }
     const front = pie.frontLabel !== undefined && sliceName(label.slice) === pie.frontLabel;
     if (label.font !== font) paintLabel(label, font);
     label.plane.isVisible = near;
@@ -155,10 +199,30 @@ function sizeLabels(pie) {
       height: (bubbleHeight * unit) / across,
       gap: (font * LABEL_GAP_SHARE * unit) / across,
     });
+    top = Math.max(top, y + (bubbleHeight * unit) / across / 2);
     label.base.set(x, y, -pie.thickness / 2);
     label.anchor.position.copyFrom(label.base);
     fitLabel(label, { unit, front, camera, perspective: Boolean(view.depth), scale: worldScale });
   }
+}
+
+function placePieTitle(pie, label, { top, font, near, view, across, camera, engine }) {
+  const own = font * label.fontShare;
+  if (label.font !== own) paintLabel(label, own);
+  label.plane.isVisible = near;
+  basePoint ??= new flock.BABYLON.Vector3();
+  basePoint.set(0, top, -pie.thickness / 2);
+  flock.BABYLON.Vector3.TransformCoordinatesToRef(basePoint, pie.mesh.getWorldMatrix(), basePoint);
+  const unit = viewUnit(label, (worldPerPixel(camera, engine, basePoint) ?? view).unit, engine);
+  const rise = (own * LABEL_GAP_SHARE + label.layout.bubbleHeight / 2) * unit;
+  label.anchor.position.set(0, top + rise / across, -pie.thickness / 2);
+  fitLabel(label, {
+    unit,
+    front: false,
+    camera,
+    perspective: Boolean(view.depth),
+    scale: worldScale,
+  });
 }
 
 function clearLabels(pie) {
@@ -174,7 +238,7 @@ function updateTwin(pie, slices) {
   registerUITable(
     pie.twinId,
     {
-      caption: tableLabel(pie.table),
+      caption: pie.title || tableLabel(pie.table),
       columns: [pie.labelColumn, columnHeading(pie), translate('pie_percent_heading')],
       rows: slices.map((slice) => [
         sliceName(slice),
@@ -213,7 +277,10 @@ function build(pie) {
   pie.slices = slices;
 
   clearLabels(pie);
-  pie.labelParts = slices.map((slice, i) => addLabel(pie, slice, i));
+  pie.labelParts = [
+    ...slices.map((slice, i) => addLabel(pie, slice, i)),
+    ...chartTitle(pie, { main: true }),
+  ];
   sizeLabels(pie);
   sizeLabels(pie);
   updateTwin(pie, slices);
@@ -406,8 +473,10 @@ function sizeRowLabels(pic) {
   let widest = 0;
   let raised = -Infinity;
   let lowered = Infinity;
+  let heading = null;
   for (const label of pic.labelParts) {
-    if (label.font !== font) paintLabel(label, font);
+    const own = font * (label.fontShare ?? 1);
+    if (label.font !== own) paintLabel(label, own);
     if (label.place.fit === 'width') widest = Math.max(widest, label.layout.bubbleWidth);
   }
   for (const label of pic.labelParts) {
@@ -422,8 +491,9 @@ function sizeRowLabels(pic) {
     const screenUnit = (worldPerPixel(camera, engine, basePoint) ?? view).unit;
     const extent = place.fit === 'width' ? widest : label.layout.bubbleHeight;
     const fits = (place.room * LABEL_ROOM_SHARE * across) / extent;
-    const unit = Math.min(screenUnit, fits);
-    const gap = (font * LABEL_GAP_SHARE * unit) / across;
+    const smallest = Math.min(screenUnit, fits);
+    const unit = place.main ? viewUnit(label, smallest, engine) : smallest;
+    const gap = (label.font * LABEL_GAP_SHARE * unit) / across;
     const width = (label.layout.bubbleWidth * unit) / across;
     const height = (label.layout.bubbleHeight * unit) / across;
     const tilted = place.side === 'below' && !place.flat;
@@ -441,9 +511,19 @@ function sizeRowLabels(pic) {
       if (!place.title) lowered = Math.min(lowered, y - height / 2);
       label.anchor.position.set(x, y, front);
     } else if (place.side === 'above') {
-      const y = Math.max(place.y, place.clear ? raised : -Infinity) + gap + height / 2;
+      let base = Math.max(place.y, place.clear ? raised : -Infinity);
+      let nudge = 0;
+      if (place.main && heading?.right > Math.min(place.start, x - width / 2 - gap)) {
+        nudge = place.start - (x - width / 2);
+        if (heading.right > place.start || nudge > width * TITLE_NUDGE_SHARE) {
+          nudge = 0;
+          base = Math.max(base, heading.top);
+        }
+      }
+      const y = base + gap + height / 2;
       if (!place.title) raised = Math.max(raised, y + height / 2);
-      label.anchor.position.set(x, y, front);
+      else if (!place.main) heading = { right: x + width / 2, top: y + height / 2 };
+      label.anchor.position.set(x + Math.max(0, nudge), y, front);
     } else {
       const side = place.side === 'right' ? 1 : -1;
       if (!place.title) raised = Math.max(raised, place.y + height / 2);
@@ -463,7 +543,7 @@ function updatePictogramTwin(pic, rows) {
   registerUITable(
     pic.twinId,
     {
-      caption: tableLabel(pic.table),
+      caption: pic.title || tableLabel(pic.table),
       columns: [
         pic.labelColumn === PICTOGRAM_NONE ? translate('chart_row_heading') : pic.labelColumn,
         columnHeading(pic),
@@ -557,6 +637,7 @@ function buildPictogram(pic) {
       addPictogramLabel(pic, 'key', `= ${amountText(layout.key.value)}`, layout.key)
     );
   }
+  pic.labelParts.push(...topTitle(pic, meshTop(pic.mesh)));
   sizeRowLabels(pic);
   updatePictogramTwin(pic, found);
 
@@ -587,6 +668,7 @@ function readPictogramOptions(pic, options) {
   if ('each' in options) pic.each = size(options.each, PICTOGRAM_EACH);
   if ('size' in options) pic.size = size(options.size, PICTOGRAM_SIZE);
   if ('numbers' in options) pic.numbers = options.numbers !== false;
+  readChartTitle(pic, options);
 }
 
 function clearAxes(chart) {
@@ -768,6 +850,7 @@ function buildBarChart(bar) {
         ...axisTitles(bar, layout.axes),
       ]
     : [];
+  bar.labelParts.push(...topTitle(bar, meshTop(bar.mesh)));
   drawAxes(bar, layout.axes, -iconDepth('cube', bar.size) / 2);
   sizeRowLabels(bar);
   updatePictogramTwin(bar, found);
@@ -788,6 +871,7 @@ function readBarChartOptions(bar, options) {
   if ('size' in options) bar.size = size(options.size, BAR_SIZE);
   if ('numbers' in options) bar.numbers = options.numbers !== false;
   readAxisOptions(bar, options);
+  readChartTitle(bar, options);
 }
 
 function keepChartBounds(chart) {
@@ -855,6 +939,7 @@ function buildLineChart(chart) {
       addPictogramLabel(chart, `number${i}`, amountText(place.value), place)
     ),
     ...axisTitles(chart, layout.axes),
+    ...topTitle(chart, layout.top),
   ];
   drawAxes(chart, layout.axes, chart.front);
   sizeRowLabels(chart);
@@ -873,6 +958,7 @@ function readLineChartOptions(chart, options) {
   }
   if ('numbers' in options) chart.numbers = options.numbers !== false;
   readAxisOptions(chart, options);
+  readChartTitle(chart, options);
 }
 
 function readPieOptions(pie, options) {
@@ -882,6 +968,7 @@ function readPieOptions(pie, options) {
   if ('colours' in options) pie.colours = String(options.colours ?? PIE_DEFAULT_COLOURS);
   if ('radius' in options) pie.radius = size(options.radius, PIE_RADIUS);
   if ('thickness' in options) pie.thickness = size(options.thickness, PIE_THICKNESS);
+  readChartTitle(pie, options);
 }
 
 function pieMaterial(name) {
@@ -1033,6 +1120,7 @@ export const flockCharts = {
     chartId,
     {
       table = '',
+      title = '',
       labels = '',
       sizes = PIE_COUNT_ROWS,
       color = LINE_CHART_COLOUR,
@@ -1056,6 +1144,7 @@ export const flockCharts = {
       read: (chart) =>
         readLineChartOptions(chart, {
           table,
+          title,
           labels,
           sizes,
           color,
@@ -1078,6 +1167,7 @@ export const flockCharts = {
     barId,
     {
       table = '',
+      title = '',
       labels = '',
       sizes = PIE_COUNT_ROWS,
       colours = PIE_DEFAULT_COLOURS,
@@ -1109,6 +1199,7 @@ export const flockCharts = {
       read: (bar) =>
         readBarChartOptions(bar, {
           table,
+          title,
           labels,
           sizes,
           colours,
@@ -1132,6 +1223,7 @@ export const flockCharts = {
     pictogramId,
     {
       table = '',
+      title = '',
       labels = '',
       sizes = PIE_COUNT_ROWS,
       emoji = PICTOGRAM_NONE,
@@ -1159,6 +1251,7 @@ export const flockCharts = {
       read: (pic) =>
         readPictogramOptions(pic, {
           table,
+          title,
           labels,
           sizes,
           emoji,
@@ -1182,6 +1275,7 @@ export const flockCharts = {
     pieId,
     {
       table = '',
+      title = '',
       labels = '',
       sizes = PIE_COUNT_ROWS,
       colours = PIE_DEFAULT_COLOURS,
@@ -1194,8 +1288,9 @@ export const flockCharts = {
       kind: 'pie',
       flag: 'pieChart',
       type: 'PieChart',
-      fields: () => ({ slices: [], sliceIndex: [] }),
-      read: (pie) => readPieOptions(pie, { table, labels, sizes, colours, radius, thickness }),
+      fields: () => ({ labelTag: 'pieTitle', slices: [], sliceIndex: [] }),
+      read: (pie) =>
+        readPieOptions(pie, { table, title, labels, sizes, colours, radius, thickness }),
       build,
       sizeLabels,
       prepare: watchSliceClicks,

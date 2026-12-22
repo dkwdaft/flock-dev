@@ -404,13 +404,13 @@ export default {
   table_from: 'tabla %1 a partir de %2 %3', // ai
   create_board: 'añadir tablero %1 que muestra %2 %3 ancho: %4 alto: %5 filas: %6 tamaño: %11 \n%10 x: %7 y: %8 z: %9', // ai
   create_pictogram:
-    'añadir pictograma %1 que muestra %2 etiquetas: %3 cantidad: %4 cada icono: %5 \ndisposición: %15 forma: %6 emoji: %7 color: %8 material: %9 números: %16 \ntamaño: %10 %14 x: %11 y: %12 z: %13', // ai
+    'añadir pictograma %1 que muestra %2 etiquetas: %3 cantidad: %4 cada icono: %5 \ntítulo: %17 disposición: %15 forma: %6 emoji: %7 color: %8 material: %9 números: %16 \ntamaño: %10 %14 x: %11 y: %12 z: %13', // ai
   create_pie_chart:
-    'añadir gráfico circular %1 que muestra %2 etiquetas: %3 cantidad: %4 colores: %5 \nradio: %6 grosor: %7 %11 x: %8 y: %9 z: %10', // ai
+    'añadir gráfico circular %1 que muestra %2 etiquetas: %3 cantidad: %4 colores: %5 \ntítulo: %12 radio: %6 grosor: %7 %11 x: %8 y: %9 z: %10', // ai
   create_bar_chart:
-    'añadir gráfico de barras %1 que muestra %2 etiquetas: %3 cantidad: %4 colores: %5 material: %6 \ndisposición: %7 escala: %8 %9 %10 números: %11 ejes: %12 %13 %14 título x: %15 %16 %17 título y: %18 %19 %20 \ntamaño: %21 %25 x: %22 y: %23 z: %24', // ai
+    'añadir gráfico de barras %1 que muestra %2 etiquetas: %3 cantidad: %4 colores: %5 material: %6 \ntítulo: %26 disposición: %7 escala: %8 %9 %10 números: %11 ejes: %12 %13 %14 título x: %15 %16 %17 título y: %18 %19 %20 \ntamaño: %21 %25 x: %22 y: %23 z: %24', // ai
   create_line_chart:
-    'añadir gráfico de líneas %1 que muestra %2 etiquetas: %3 cantidad: %4 color: %5 \nescala: %6 %7 %8 números: %9 ejes: %10 %11 %12 título x: %13 %14 %15 título y: %16 %17 %18 \ntamaño: %19 %23 x: %20 y: %21 z: %22', // ai
+    'añadir gráfico de líneas %1 que muestra %2 etiquetas: %3 cantidad: %4 color: %5 \ntítulo: %24 escala: %6 %7 %8 números: %9 ejes: %10 %11 %12 título x: %13 %14 %15 título y: %16 %17 %18 \ntamaño: %19 %23 x: %20 y: %21 z: %22', // ai
   table_add_row: 'añadir fila a %1 %2 %3 %4 %5', // ai
   table_add_row_end_option: 'al final', // ai
   table_add_row_at_option: 'en la fila', // ai

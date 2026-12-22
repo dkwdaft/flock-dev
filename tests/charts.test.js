@@ -543,7 +543,9 @@ export function runChartsTests(flock) {
           );
           made.push(board);
           creator.dispose();
-          await settle();
+          for (let i = 0; i < 20 && (flock._isShown(mesh) || flock._isShown(board)); i++) {
+            await settle();
+          }
           expect(liveTable(grid)).to.equal(null);
           expect(flock._isShown(mesh)).to.equal(false);
           expect(flock._isShown(board)).to.equal(false);
@@ -1190,6 +1192,145 @@ export function runChartsTests(flock) {
     });
   });
 
+  describe('Chart axes on blocks @charts', function () {
+    it('starts with axes off, also for charts saved before they had axes', function () {
+      if (!Blockly.Blocks.create_line_chart) defineTableBlocks();
+      const workspace = new Blockly.Workspace();
+      const axesOf = (state) =>
+        Blockly.serialization.blocks.append(state, workspace).getFieldValue('AXES');
+      try {
+        for (const type of ['create_bar_chart', 'create_line_chart']) {
+          expect(workspace.newBlock(type).getFieldValue('AXES')).to.equal('FALSE');
+          expect(axesOf({ type, fields: { NUMBERS: true } })).to.equal('FALSE');
+          expect(axesOf({ type, fields: { AXES: true } })).to.equal('TRUE');
+        }
+      } finally {
+        workspace.dispose();
+      }
+    });
+  });
+
+  describe('Chart titles @charts', function () {
+    this.timeout(20000);
+    let made;
+
+    const kinds = {
+      createPieChart: { twin: 'pie', set: 'setPieChartShape' },
+      createPictogram: { twin: 'pictogram', set: 'setPictogramShape' },
+      createBarChart: { twin: 'bar', set: 'setBarChartShape' },
+      createLineChart: { twin: 'line', set: 'setLineChartShape' },
+    };
+    const make = (create, options) => {
+      const name = flock[create](`titled${made.length}`, {
+        table: 'Votes',
+        labels: 'Pet',
+        sizes: 'Count',
+        position: [0, 0, 0],
+        ...options,
+      });
+      const mesh = flock.scene.getMeshByName(name);
+      made.push(mesh);
+      return mesh;
+    };
+    const planes = (mesh) =>
+      mesh
+        .getChildMeshes(false)
+        .filter((part) => part.metadata?.isTextPlane && part.parent !== mesh);
+    const titleOf = (mesh) => planes(mesh).find((part) => /_title$/.test(part.name));
+    const caption = (create, mesh) =>
+      document.querySelector(`[data-flock-twin="${kinds[create].twin}:${mesh.uniqueId}"] caption`)
+        ?.textContent;
+    const bottom = (part) => part.parent.position.y - part.scaling.y / 2;
+    const top = (part) => part.parent.position.y + part.scaling.y / 2;
+
+    beforeEach(function () {
+      made = [];
+      flock.tables = new Map();
+      flock.createTable(
+        'Votes',
+        ['Pet', 'Count'],
+        [
+          ['Cat', 3],
+          ['Dog', 2],
+        ]
+      );
+    });
+
+    afterEach(function () {
+      for (const mesh of made) if (!mesh.isDisposed()) flock.disposeMesh(mesh);
+    });
+
+    for (const create of Object.keys(kinds)) {
+      it(`${create} puts its title above everything else, and has none by default`, function () {
+        expect(titleOf(make(create))).to.equal(undefined);
+        const mesh = make(create, { title: 'Our pets' });
+        flock.scene.render();
+        const title = titleOf(mesh);
+        expect(title.metadata.text).to.equal('Our pets');
+        expect(caption(create, mesh)).to.equal('Our pets');
+        expect(title.parent.position.x).to.be.closeTo(0, 1e-6);
+        const others = planes(mesh).filter((part) => part !== title);
+        expect(others).not.to.have.length(0);
+        const inTheWay = others.filter((part) => !/_valueTitle$/.test(part.name));
+        expect(bottom(title)).to.be.above(Math.max(...inTheWay.map(top)));
+        expect(bottom(title)).to.be.above(mesh.getBoundingInfo().boundingBox.maximum.y);
+
+        flock[kinds[create].set](mesh, { title: 'All pets' });
+        expect(titleOf(mesh).metadata.text).to.equal('All pets');
+        flock[kinds[create].set](mesh, { title: ' ' });
+        expect(titleOf(mesh)).to.equal(undefined);
+        expect(caption(create, mesh)).to.equal('Votes');
+      });
+    }
+
+    it('moves along to clear the amount title, and above it only when much too wide', function () {
+      const mesh = make('createBarChart', { title: 'P' });
+      const sides = () => {
+        flock.scene.render();
+        const title = titleOf(mesh);
+        const amount = planes(mesh).find((part) => /_valueTitle$/.test(part.name));
+        return {
+          left: title.parent.position.x - title.scaling.x / 2,
+          amountRight: amount.parent.position.x + amount.scaling.x / 2,
+          above: bottom(title) >= top(amount),
+        };
+      };
+      let nudged = 0;
+      let raised = 0;
+      for (let length = 1; length <= 40; length++) {
+        flock.setBarChartShape(mesh, { title: 'P'.repeat(length) });
+        const { left, amountRight, above } = sides();
+        if (above) raised++;
+        else expect(left).to.be.above(amountRight);
+        if (!above && titleOf(mesh).parent.position.x > 1e-6) nudged++;
+      }
+      expect(nudged).to.be.above(0);
+      expect(raised).to.be.above(0);
+    });
+
+    it('goes above the amount title when bars lie in a row', function () {
+      const mesh = make('createBarChart', { title: 'Our pets', layout: 'ROW' });
+      flock.scene.render();
+      const amount = planes(mesh).find((part) => /_valueTitle$/.test(part.name));
+      expect(bottom(titleOf(mesh))).to.be.above(top(amount));
+    });
+
+    it('keeps its title when there is nothing to chart, and fits a long one in view', function () {
+      const mesh = make('createBarChart', { labels: 'Missing', title: 'W'.repeat(80) });
+      flock.scene.render();
+      const title = titleOf(mesh);
+      expect(title.metadata.text).to.equal(`${'W'.repeat(60)}…`);
+      const camera = flock.scene.activeCamera;
+      const engine = flock.scene.getEngine();
+      const depth = flock.BABYLON.Vector3.TransformCoordinates(
+        title.getAbsolutePosition(),
+        camera.getViewMatrix()
+      ).z;
+      const view = 2 * depth * Math.tan(camera.fov / 2) * engine.getAspectRatio(camera);
+      expect(title.scaling.x).to.be.at.most(view);
+    });
+  });
+
   describe('Line charts @charts', function () {
     this.timeout(20000);
     let made;
@@ -1382,6 +1523,7 @@ export function runChartsTests(flock) {
             ['LABELS_TITLE_TEXT', 'AMOUNT_TITLE_TEXT'].map((name) =>
               block.getInput(name).isVisible()
             );
+          block.setFieldValue('TRUE', 'AXES');
           expect(shown()).to.deep.equal([false, false]);
           block.setFieldValue('CUSTOM', 'AMOUNT_TITLE');
           expect(shown()).to.deep.equal([false, true]);
