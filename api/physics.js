@@ -1102,6 +1102,17 @@ const createHollowContainerShape = (mesh, scene) => {
   return container;
 };
 
+// A mesh of many repeated parts can offer just the points that shape its hull.
+export const createHullShape = (mesh) => {
+  const points = mesh._hullPoints?.();
+  if (points) mesh.getVerticesData = () => points;
+  try {
+    return new flock.BABYLON.PhysicsShapeConvexHull(mesh, flock.scene);
+  } finally {
+    if (points) delete mesh.getVerticesData;
+  }
+};
+
 const createPhysicsShape = (mesh, shapeType) => {
   if (shapeType === 'CONTAINER') {
     return createHollowContainerShape(mesh, flock.scene);
@@ -1111,7 +1122,7 @@ const createPhysicsShape = (mesh, shapeType) => {
     return flock.createCapsuleFromBoundingBox(mesh, flock.scene);
   }
   if (shapeType === 'CONVEX_HULL') {
-    return new flock.BABYLON.PhysicsShapeConvexHull(mesh, flock.scene);
+    return createHullShape(mesh);
   }
   if (shapeType === 'BOX') {
     return mesh.metadata?.shapeType === 'Freeform'

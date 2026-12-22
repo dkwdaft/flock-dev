@@ -15,6 +15,7 @@ import {
 } from './piegeometry.js';
 import {
   iconDepth,
+  outlineLayout,
   PICTOGRAM_EACH,
   PICTOGRAM_LAYOUTS,
   PICTOGRAM_NONE,
@@ -33,6 +34,7 @@ import {
   lineChartRows,
 } from './linechartgeometry.js';
 import { copyScale } from './copies.js';
+import { createHullShape } from './physics.js';
 import { AXIS_COLOUR, AXIS_THICKNESS, AXIS_TITLES, axisGeometry } from './axisgeometry.js';
 import { TEXTURE_TILE_SIZE } from '../config.js';
 import {
@@ -614,12 +616,9 @@ function buildPictogram(pic) {
   });
   const bodies = rows.map(() => true);
   const decals = rows.map((row) => Boolean(row.emoji));
-  const geometry = pictogramGeometry(layout, {
-    shape: pic.shape,
-    size: pic.size,
-    bodies,
-    decals,
-  });
+  const parts = { shape: pic.shape, size: pic.size, bodies, decals };
+  const geometry = pictogramGeometry(layout, parts);
+  pic.mesh._hullPoints = () => pictogramGeometry(outlineLayout(layout), parts).positions;
   const vertexData = new BABYLON.VertexData();
   vertexData.positions = geometry.positions;
   vertexData.normals = geometry.normals;
@@ -996,15 +995,12 @@ function pieMaterial(name) {
 }
 
 function finishSolidChart(mesh, blockKey, material) {
-  const { BABYLON, scene } = flock;
   mesh.material = material;
   mesh.metadata.blockKey = blockKey;
   mesh.metadata.sectionOwner = flock._currentSection;
   mesh.metadata.sharedMaterial = false;
   mesh.metadata.sharedGeometry = false;
-  flock.deferBody(mesh, (target) =>
-    flock.applyPhysics(target, new BABYLON.PhysicsShapeConvexHull(target, scene))
-  );
+  flock.deferBody(mesh, (target) => flock.applyPhysics(target, createHullShape(target)));
   mesh.metadata.physicsShapeType = 'CONVEX_HULL';
 }
 

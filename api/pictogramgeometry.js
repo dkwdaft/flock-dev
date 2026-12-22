@@ -213,12 +213,15 @@ function builder() {
     return rowIndex.length - 1;
   };
   const triangle = (a, b, c, [nx, ny, nz]) => {
-    const p = (i) => positions.slice(i * 3, i * 3 + 3);
-    const [ax, ay, az] = p(a);
-    const [bx, by, bz] = p(b);
-    const [cx, cy, cz] = p(c);
-    const [ux, uy, uz] = [bx - ax, by - ay, bz - az];
-    const [vx, vy, vz] = [cx - ax, cy - ay, cz - az];
+    const ax = positions[a * 3];
+    const ay = positions[a * 3 + 1];
+    const az = positions[a * 3 + 2];
+    const ux = positions[b * 3] - ax;
+    const uy = positions[b * 3 + 1] - ay;
+    const uz = positions[b * 3 + 2] - az;
+    const vx = positions[c * 3] - ax;
+    const vy = positions[c * 3 + 1] - ay;
+    const vz = positions[c * 3 + 2] - az;
     const dot = (uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz;
     if (dot > 0) indices.push(a, c, b);
     else indices.push(a, b, c);
@@ -228,7 +231,17 @@ function builder() {
     triangle(a, b, c, normal);
     triangle(a, c, d, normal);
   };
-  return { positions, normals, uvs, indices, rowIndex, vertex, triangle, quad };
+  const stamp = (part, row, x, y) => {
+    const base = rowIndex.length;
+    for (let i = 0; i < part.positions.length; i += 3) {
+      positions.push(part.positions[i] + x, part.positions[i + 1] + y, part.positions[i + 2]);
+      normals.push(part.normals[i], part.normals[i + 1], part.normals[i + 2]);
+      rowIndex.push(row);
+    }
+    for (const value of part.uvs) uvs.push(value);
+    for (const index of part.indices) indices.push(base + index);
+  };
+  return { positions, normals, uvs, indices, rowIndex, vertex, triangle, quad, stamp };
 }
 
 function iconBox(icon, size) {
@@ -388,6 +401,19 @@ function decal(b, icon, size, depth) {
   }
 }
 
+// The first and last two icons of each row reach as far as the whole row does.
+export function outlineLayout(layout) {
+  const rows = new Map();
+  for (const icon of layout.icons) {
+    if (!rows.has(icon.row)) rows.set(icon.row, []);
+    rows.get(icon.row).push(icon);
+  }
+  const icons = [...rows.values()].flatMap((row) =>
+    row.filter((_, i) => i === 0 || i >= row.length - 2)
+  );
+  return { ...layout, icons };
+}
+
 export function pictogramGeometry(
   layout,
   { shape = 'cube', size = PICTOGRAM_SIZE, bodies = [], decals = [] } = {}
@@ -395,6 +421,19 @@ export function pictogramGeometry(
   const b = builder();
   const groups = [];
   const depth = iconDepth(shape, size);
+  const drawBody = shape === 'disc' ? discBody : cubeBody;
+  let whole = null;
+  const body = (icon) => {
+    if (icon.fraction !== 1) {
+      drawBody(b, icon, size);
+      return;
+    }
+    if (!whole) {
+      whole = builder();
+      drawBody(whole, { ...icon, left: 0, bottom: 0 }, size);
+    }
+    b.stamp(whole, icon.row, icon.left, icon.bottom);
+  };
   const rowCount = layout.labels.length + (layout.key ? 1 : 0);
   const group = (row, part, add) => {
     const start = b.indices.length;
@@ -404,9 +443,7 @@ export function pictogramGeometry(
   };
   for (let row = 0; row < rowCount; row++) {
     if (bodies[row] || row >= layout.labels.length) {
-      group(row, 'body', (icon) =>
-        shape === 'disc' ? discBody(b, icon, size) : cubeBody(b, icon, size)
-      );
+      group(row, 'body', body);
     }
     if (decals[row]) {
       group(row, 'decal', (icon) => decal(b, icon, size, depth));

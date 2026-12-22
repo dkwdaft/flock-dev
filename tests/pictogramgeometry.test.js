@@ -9,6 +9,7 @@ import {
   pictogramGeometry,
   pictogramLayout,
   pictogramRows,
+  outlineLayout,
 } from '../api/pictogramgeometry.js';
 
 const travel = {
@@ -200,6 +201,33 @@ export function runPictogramGeometryTests() {
         expect(Math.min(...xs)).to.be.closeTo(-1.7 / 2, 1e-9);
         const total = geometry.groups.reduce((sum, group) => sum + group.count, 0);
         expect(total).to.equal(geometry.indices.length);
+      }
+    });
+
+    it('keeps the same reach in every direction with only the outline icons', function () {
+      const rows = [{ value: 7.3 }, { value: 2 }, { value: 9.1 }, { value: 1 }, { value: 0.4 }];
+      for (const layout of ['ROW', 'STACK']) {
+        for (const shape of ['cube', 'disc']) {
+          const full = pictogramLayout(rows, { each: 1, layout });
+          const parts = { shape, bodies: rows.map(() => true), decals: [true, false] };
+          const all = pictogramGeometry(full, parts).positions;
+          const few = pictogramGeometry(outlineLayout(full), parts).positions;
+          expect(few.length).to.be.lessThan(all.length);
+          const reach = (positions, x, y, z) => {
+            let most = -Infinity;
+            for (let i = 0; i < positions.length; i += 3) {
+              most = Math.max(most, positions[i] * x + positions[i + 1] * y + positions[i + 2] * z);
+            }
+            return most;
+          };
+          for (let step = 0; step < 72; step++) {
+            const angle = (step / 72) * Math.PI * 2;
+            for (const z of [-1, 0, 1]) {
+              const way = [Math.cos(angle), Math.sin(angle), z];
+              expect(reach(few, ...way)).to.be.closeTo(reach(all, ...way), 1e-9);
+            }
+          }
+        }
       }
     });
 
