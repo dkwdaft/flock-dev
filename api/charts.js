@@ -242,7 +242,7 @@ function updateTwin(pie, slices) {
       columns: [pie.labelColumn, columnHeading(pie), translate('pie_percent_heading')],
       rows: slices.map((slice) => [
         sliceName(slice),
-        String(slice.value),
+        amountText(slice.value),
         percentText(slice.fraction),
       ]),
       footer: slices.length ? '' : translate('board_no_table'),
@@ -442,7 +442,10 @@ function lookMaterial(pic, row, index) {
 const LABEL_TILT = Math.PI / 4;
 const LABEL_ROOM_SHARE = 0.9;
 
-const amountText = (value) => String(Number(value.toFixed(2)));
+function amountText(value, step = value) {
+  const digits = step ? 2 - Math.floor(Math.log10(Math.abs(step))) : 2;
+  return String(Number(value.toFixed(Math.min(100, Math.max(2, digits)))));
+}
 
 function addPictogramLabel(pic, name, text, place) {
   const label = createLabel(
@@ -555,9 +558,10 @@ function updatePictogramTwin(pic, rows) {
   );
 }
 
-function boundsKey(mesh) {
-  const { minimum, maximum } = mesh.getBoundingInfo().boundingBox;
-  return [minimum, maximum].map((v) => [v.x, v.y, v.z].map((n) => n.toFixed(4)).join()).join();
+function refitBody(chart) {
+  const key = JSON.stringify([chart.shape, chart.size, chart.layout.icons]);
+  if (chart.bodyKey !== undefined && chart.bodyKey !== key) flock.updatePhysics?.(chart.mesh);
+  chart.bodyKey = key;
 }
 
 function buildPictogram(pic) {
@@ -629,7 +633,7 @@ function buildPictogram(pic) {
       addPictogramLabel(pic, `label${i}`, shortLabel(rowName(row)), layout.labels[i])
     ),
     ...layout.numbers.map((place, i) =>
-      addPictogramLabel(pic, `number${i}`, amountText(place.value), place)
+      addPictogramLabel(pic, `number${i}`, amountText(place.value, layout.each), place)
     ),
   ];
   if (layout.key) {
@@ -640,10 +644,7 @@ function buildPictogram(pic) {
   pic.labelParts.push(...topTitle(pic, meshTop(pic.mesh)));
   sizeRowLabels(pic);
   updatePictogramTwin(pic, found);
-
-  const bounds = boundsKey(pic.mesh);
-  if (pic.bounds !== undefined && pic.bounds !== bounds) flock.updatePhysics?.(pic.mesh);
-  pic.bounds = bounds;
+  refitBody(pic);
 }
 
 function applyPictogramLook(pic, colorInput) {
@@ -854,10 +855,7 @@ function buildBarChart(bar) {
   drawAxes(bar, layout.axes, -iconDepth('cube', bar.size) / 2);
   sizeRowLabels(bar);
   updatePictogramTwin(bar, found);
-
-  const bounds = boundsKey(bar.mesh);
-  if (bar.bounds !== undefined && bar.bounds !== bounds) flock.updatePhysics?.(bar.mesh);
-  bar.bounds = bounds;
+  refitBody(bar);
 }
 
 function readBarChartOptions(bar, options) {

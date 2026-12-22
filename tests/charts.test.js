@@ -136,6 +136,14 @@ export function runChartsTests(flock) {
       ]);
     });
 
+    it('rounds added-up amounts in the screen reader table', function () {
+      flock.createTable('Sums', ['Pet', 'Count'], []);
+      flock.addTableRow('Sums', ['Cat', 0.1]);
+      flock.addTableRow('Sums', ['Cat', 0.2]);
+      const cells = [...twin(pie({ table: 'Sums' })).querySelectorAll('tbody td')];
+      expect(cells.map((cell) => cell.textContent)).to.deep.equal(['Cat', '0.3', '100%']);
+    });
+
     it('names checkbox slices ticked and not ticked', function () {
       flock.createTable(
         'Votes',
@@ -878,6 +886,26 @@ export function runChartsTests(flock) {
       expect(numbers(mesh)).to.have.length(7);
     });
 
+    it('refits its body when icons move but its outline stays the same', async function () {
+      const mesh = pictogram({ layout: 'STACK' });
+      flock.addTableRow('Travel', ['Car', '\u{1F697}', 1]);
+      await settle();
+      flock.ensureBody(mesh);
+      const before = mesh.physics.shape;
+      const outline = width(mesh);
+      flock.setTableValue('Travel', 3, 'Children', 3);
+      await settle();
+      expect(width(mesh)).to.be.closeTo(outline, 1e-6);
+      expect(mesh.physics.shape).to.not.equal(before);
+    });
+
+    it('numbers small icon amounts exactly', function () {
+      const mesh = pictogram({ each: 0.125 });
+      const texts = numbers(mesh).map((plane) => plane.metadata.text);
+      expect(texts.slice(0, 3)).to.deep.equal(['0.125', '0.25', '0.375']);
+      expect(texts[8]).to.equal('1.125');
+    });
+
     it('shows a scale along the top of rows, or up the edge of a stack', function () {
       const row = pictogram({ position: [0, 0, 0] });
       row.computeWorldMatrix(true);
@@ -1090,6 +1118,40 @@ export function runChartsTests(flock) {
 
     it('leaves the numbers out when asked', function () {
       expect(parts(bar({ numbers: false }), 'number')).to.have.length(0);
+    });
+
+    it('refits its body when a bar grows but its outline stays the same', async function () {
+      const mesh = bar();
+      flock.ensureBody(mesh);
+      const before = mesh.physics.shape;
+      const top = box(mesh).maximumWorld.y;
+      flock.setTableValue('Votes', 2, 'Count', 3);
+      await settle();
+      expect(box(mesh).maximumWorld.y).to.be.closeTo(top, 1e-6);
+      expect(mesh.physics.shape).to.not.equal(before);
+    });
+
+    it('keeps its body when only a label changes', async function () {
+      const mesh = bar();
+      flock.ensureBody(mesh);
+      const before = mesh.physics.shape;
+      flock.setTableValue('Votes', 2, 'Pet', 'Fish');
+      await settle();
+      expect(twinRows(mesh)[1][0]).to.equal('Fish');
+      expect(mesh.physics.shape).to.equal(before);
+    });
+
+    it('numbers small amounts without rounding them to 0', function () {
+      flock.createTable('Small', ['Pet', 'Count'], []);
+      flock.addTableRow('Small', ['Ant', 0.01]);
+      flock.addTableRow('Small', ['Flea', 0.0025]);
+      const mesh = bar({ table: 'Small' });
+      const texts = parts(mesh, 'number').map((plane) => plane.metadata.text);
+      expect(texts).to.deep.equal(['0', '0.002', '0.004', '0.006', '0.008', '0.01']);
+      expect(twinRows(mesh)).to.deep.equal([
+        ['Ant', '0.01'],
+        ['Flea', '0.0025'],
+      ]);
     });
 
     it('paints default colours, or keeps colours set by code', async function () {
