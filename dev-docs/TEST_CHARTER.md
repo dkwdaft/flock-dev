@@ -60,7 +60,7 @@ Automated suites guard behaviour that doesn't depend on platform and catch regre
 | API tests (Mocha, in browser) | `npm run test:api [suite or @tag]` | Flock API: scene, shapes, transforms, physics, materials, sound, sensing, animation, XR export, sandbox and security |
 | Fast or slow subsets | `npm run test:api @notslow` / `@onlyslow` | All fast tests / all slow tests |
 | Gizmos | `npm run test:gizmos` | Editing gizmos and initial transforms |
-| Input | `npm run test:input` | Keyboard, gamepad, joystick, on-screen and XR input sources and bindings |
+| Input | `npm run test:api input` | Keyboard, gamepad, joystick, on-screen and XR input sources and bindings |
 | micro:bit | `npm run test:microbit` | micro:bit integration |
 | UI and end-to-end (Playwright) | `npx playwright test` | Menus, toolbox and workspace search, example loading, play-mode layout, themes, accessibility labels, visual snapshots |
 | Targeted checks | `npm run test:csp-smoke`, `test:context-menu`, `test:canvas-buffer`, `test:xr-teleport`, `test:xr-diorama` | Content Security Policy, keyboard context menu, canvas buffer, XR teleport and diorama |

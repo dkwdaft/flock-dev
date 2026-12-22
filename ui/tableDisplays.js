@@ -89,7 +89,7 @@ function displayState(workspace, table, type) {
     columns.map((name) => specs.get(name))
   ).find((each) => each.type === type);
   if (!item) return null;
-  const { kind, keyword, ...state } = item;
+  const { kind: _kind, keyword: _keyword, ...state } = item;
   if (STEPPED_TYPES.has(type) && state.inputs?.X) {
     const placed = workspace.getAllBlocks(false).filter((block) => STEPPED_TYPES.has(block.type));
     state.inputs = {

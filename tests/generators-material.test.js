@@ -67,7 +67,7 @@ export function runMaterialGeneratorTests() {
       try {
         const [code] = javascriptGenerator.forBlock['text_material']({});
         expect(code).to.equal(
-          '{ text: "A", color: "#ff0000", background: "#ffffff", alpha: 1, scale: 2, angle: 0 }'
+          '{ text: "A", color: "#ff0000", background: "#ffffff", alpha: 1, scale: 2, angle: 0, size: 0 }'
         );
       } finally {
         javascriptGenerator.valueToCode = originalValueToCode;
