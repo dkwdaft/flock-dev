@@ -471,6 +471,71 @@ function syncLinkedCopy(copy) {
   if (link.localState) recordLocalState(copy, link.localState.copy);
 }
 
+function poseOwner(copy) {
+  let owner = copy;
+  for (let link = linkOf.get(owner); link; link = linkOf.get(owner)) {
+    if (link.template || link.overrides.has('animation') || link.source.isDisposed()) break;
+    owner = link.source;
+  }
+  return owner;
+}
+
+const skinnedPart = (root) =>
+  [root, ...root.getChildMeshes(false)].find((mesh) => mesh.skeleton) ?? null;
+
+function posePairs(owner, copy, targets) {
+  const pairs = [];
+  const visit = (from, to) => {
+    const parts = to.getChildren((node) => !node.metadata?.lookVisual, true);
+    for (const child of from.getChildren((node) => !node.metadata?.lookVisual, true)) {
+      const at = parts.findIndex((node) => originalNameOf(node) === originalNameOf(child));
+      if (at === -1) continue;
+      const [part] = parts.splice(at, 1);
+      if (targets.has(child)) pairs.push([child, part]);
+      visit(child, part);
+    }
+  };
+  visit(owner, copy);
+  return pairs;
+}
+
+// A skinned copy draws with its source's skeleton; a model animated part by
+// part has its own parts, which have to be moved to match.
+function followPose(copy) {
+  const link = linkOf.get(copy);
+  if (!link || copy.isDisposed()) return;
+  const owner = poseOwner(copy);
+  const group = owner === copy ? null : owner.animationGroups?.[0];
+  const playing = Boolean(group?.isPlaying);
+  // The last pose lands as the animation ends, so follow for one more frame.
+  if (group && (playing || link.pose?.playing)) {
+    if (link.pose?.group !== group || link.pose.pairs.some(([, part]) => part.isDisposed())) {
+      const targets = new Set(group.targetedAnimations.map(({ target }) => target));
+      link.pose = { group, pairs: skinnedPart(owner) ? [] : posePairs(owner, copy, targets) };
+    }
+    for (const [from, to] of link.pose.pairs) copyPlacement(from, to);
+  }
+  if (link.pose) link.pose.playing = playing;
+}
+
+// Leaves a copy, and the copies that follow it, in the pose they are showing.
+function holdPose(copy) {
+  const owner = poseOwner(copy);
+  if (owner === copy) return;
+  const skinned = skinnedPart(owner);
+  const group = owner.animationGroups?.[0] ?? skinned?._currentAnimGroup;
+  const targets = new Set(group?.targetedAnimations.map(({ target }) => target));
+  skinned?.skeleton.bones.forEach((bone) => targets.add(bone.getTransformNode()));
+  const hold = (mesh) => {
+    for (const [from, to] of posePairs(owner, mesh, targets)) copyPlacement(from, to);
+    for (const follower of linkedCopiesOf.get(mesh) ?? []) {
+      if (!follower.isDisposed() && poseOwner(follower) === owner) hold(follower);
+    }
+  };
+  hold(copy);
+  flock._claimLinked(copy, 'animation');
+}
+
 function linkClone(source, copy) {
   const { layout = null, frame = null } = pendingLayouts.get(copy) ?? {};
   pendingLayouts.delete(copy);
@@ -524,7 +589,10 @@ function linkClone(source, copy) {
       rotation: new flock.BABYLON.Quaternion(),
       sourceRotation: new flock.BABYLON.Quaternion(),
     };
-    scene.onBeforeRenderObservable.add(() => copies.forEach(syncLinkedCopy));
+    scene.onBeforeRenderObservable.add(() => {
+      copies.forEach(syncLinkedCopy);
+      copies.forEach(followPose);
+    });
     scene.onDisposeObservable.addOnce(() => {
       if (linkSync?.scene === scene) linkSync = null;
     });
@@ -1712,6 +1780,9 @@ export const flockScene = {
     if (!link) return;
     freePosition(link);
     link.overrides.add('rotation');
+  },
+  _holdPose(mesh) {
+    holdPose(mesh);
   },
   _claimLinked(mesh, category) {
     const link = linkOf.get(mesh);

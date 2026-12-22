@@ -2028,6 +2028,18 @@ export function runSceneTests(flock) {
           expect(playing(sourceId)).to.equal('Walk');
         });
 
+        it('should stop a linked character while its original carries on', async function () {
+          const sourceId = await character('animStop__al6');
+          await pumped(flock.switchAnimation(sourceId, { animationName: 'Walk' }));
+          const copyId = await cloneOf(sourceId, 'animStopCopy', { mode: 'linked' });
+
+          await pumped(flock.stopAnimations(copyId));
+
+          expect(skinned(copyId).skeleton).to.not.equal(skinned(sourceId).skeleton);
+          expect(drives(copyId, 'Walk')).to.be.false;
+          expect(drives(sourceId, 'Walk')).to.be.true;
+        });
+
         it('should keep a linked character\'s own skeleton when it is made standalone', async function () {
           const sourceId = await character('animStandalone__al5');
           const copyId = await cloneOf(sourceId, 'animStandaloneCopy', { mode: 'linked' });

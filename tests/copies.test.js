@@ -1439,6 +1439,203 @@ export function runCopiesTests(flock) {
           await new Promise((resolve) => setTimeout(resolve, 300));
           expect(copiesOf('copiesTestT4')).to.have.length(0);
         });
+
+        describe('with an animated template', function () {
+          this.timeout(20000);
+          const frame = () =>
+            new Promise((resolve) => flock.scene.onAfterRenderObservable.addOnce(() => resolve()));
+          const wingOf = (item) =>
+            item
+              .getDescendants(false)
+              .find((node) => (node.metadata?.originalNodeName ?? node.name) === 'Left_Wing');
+          const poseOf = (item) => {
+            const wing = wingOf(item);
+            const inverse = item.computeWorldMatrix(true).clone().invert();
+            return [...wing.computeWorldMatrix(true).multiply(inverse).asArray()];
+          };
+          const gap = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+          const playing = (name) =>
+            flock.scene.animationGroups.some((group) => group.name === name && group.isPlaying);
+
+          const bonesOf = (item) => {
+            const mesh = item.getChildMeshes(false).find((m) => m.skeleton);
+            return mesh.skeleton.bones.flatMap((bone) => {
+              const { position, rotationQuaternion } = bone.getTransformNode();
+              return [...position.asArray(), ...rotationQuaternion.asArray()];
+            });
+          };
+
+          async function makeFlock(key, { model = 'Flock.glb', before, callback } = {}) {
+            const modelId = flock.createModel({
+              modelName: model,
+              modelId: `copiesBird__${key}`,
+            });
+            created.push(modelId);
+            await before?.(modelId);
+            const table = makeTable(`copiesTable${key}`, [
+              ['a', 4, '#ff0000'],
+              ['b', 2, '#00ff00'],
+              ['c', 1, '#0000ff'],
+            ]);
+            const id = flock.createCopies({
+              sourceMeshName: modelId,
+              copiesId: `copiesTest${key}`,
+              table,
+              links: { y: 'Height', colour: 'Kind' },
+              callback,
+            });
+            expect(await pollUntil(() => flock.meshExists(id), 15000)).to.be.true;
+            return { id, modelId, table, template: flock.scene.getMeshByName(modelId) };
+          }
+
+          async function expectInStep(template, items) {
+            const start = poseOf(template);
+            let moved = 0;
+            for (let i = 0; i < 30; i++) {
+              await frame();
+              const pose = poseOf(template);
+              moved = Math.max(moved, gap(pose, start));
+              for (const item of items) expect(gap(poseOf(item), pose)).to.be.below(1e-3);
+            }
+            expect(moved, 'template moved').to.be.above(0.01);
+          }
+
+          it('animates every item with the template, then stops them together', async function () {
+            const { id, modelId, template } = await makeFlock('Fly1');
+            await flock.switchAnimation(modelId, { animationName: 'Fly' });
+            await frame();
+            expect(copiesOf(id)).to.have.length(2);
+            await expectInStep(template, copiesOf(id));
+            await flock.stopAnimations(modelId);
+            await frame();
+            await frame();
+            const stopped = poseOf(template);
+            for (let i = 0; i < 5; i++) await frame();
+            for (const item of [template, ...copiesOf(id)]) {
+              expect(gap(poseOf(item), stopped)).to.be.below(1e-3);
+            }
+          });
+
+          it('ends every item on the last pose of an animation played once', async function () {
+            const { id, modelId, template } = await makeFlock('Fly2');
+            const played = flock.playAnimation(modelId, { animationName: 'Fly' });
+            await frame();
+            await expectInStep(template, copiesOf(id));
+            await played;
+            await frame();
+            await frame();
+            for (const item of copiesOf(id)) {
+              expect(gap(poseOf(item), poseOf(template))).to.be.below(1e-3);
+            }
+          });
+
+          it('animates items made after the template started, and rows added later', async function () {
+            const { id, table, template } = await makeFlock('Fly3', {
+              before: (modelId) => flock.switchAnimation(modelId, { animationName: 'Fly' }),
+            });
+            await expectInStep(template, copiesOf(id));
+            flock.addTableRow(table, ['d', 3, '#ffff00']);
+            expect(await pollUntil(() => copiesOf(id).length === 3)).to.be.true;
+            await frame();
+            await frame();
+            await expectInStep(template, copiesOf(id));
+          });
+
+          it('leaves an item with its own animation alone', async function () {
+            const { id, modelId, template } = await makeFlock('Fly4', {
+              callback: (name, number) =>
+                number === 2 ? flock.switchAnimation(name, { animationName: 'Idle' }) : null,
+            });
+            await flock.switchAnimation(modelId, { animationName: 'Fly' });
+            await frame();
+            const [own, follower] = copiesOf(id).sort((a, b) => a.name.localeCompare(b.name));
+            expect(playing(`${own.name}.Idle`)).to.be.true;
+            expect(playing(`${own.name}.Fly`)).to.be.false;
+            await expectInStep(template, [follower]);
+            let apart = 0;
+            for (let i = 0; i < 30; i++) {
+              await frame();
+              apart = Math.max(apart, gap(poseOf(own), poseOf(template)));
+            }
+            expect(apart).to.be.above(0.01);
+          });
+
+          it('stops one item while the others carry on with the template', async function () {
+            const { id, modelId, template } = await makeFlock('Fly5');
+            await flock.switchAnimation(modelId, { animationName: 'Fly' });
+            for (let i = 0; i < 10; i++) await frame();
+            const [stopped, follower] = copiesOf(id).sort((a, b) => a.name.localeCompare(b.name));
+            await flock.stopAnimations(stopped.name);
+            const held = poseOf(stopped);
+            await expectInStep(template, [follower]);
+            expect(gap(poseOf(stopped), held)).to.be.below(1e-6);
+            await flock.switchAnimation(modelId, { animationName: 'Walk' });
+            await expectInStep(template, [follower]);
+            expect(gap(poseOf(stopped), held)).to.be.below(1e-6);
+            await flock.switchAnimation(stopped.name, { animationName: 'Fly' });
+            expect(playing(`${stopped.name}.Fly`)).to.be.true;
+          });
+
+          it('keeps an item still that was stopped before the template started', async function () {
+            const { id, modelId, template } = await makeFlock('Fly6', {
+              callback: (name, number) => (number === 2 ? flock.stopAnimations(name) : null),
+            });
+            const [stopped, follower] = copiesOf(id).sort((a, b) => a.name.localeCompare(b.name));
+            const held = poseOf(stopped);
+            await flock.switchAnimation(modelId, { animationName: 'Fly' });
+            await frame();
+            await expectInStep(template, [follower]);
+            expect(gap(poseOf(stopped), held)).to.be.below(1e-6);
+          });
+
+          it('keeps the pose of a skinned item stopped after the template', async function () {
+            const { id, modelId, template } = await makeFlock('Skin3', { model: 'Bunny.glb' });
+            const rest = bonesOf(template);
+            await flock.switchAnimation(modelId, { animationName: 'Walk' });
+            for (let i = 0; i < 20; i++) await frame();
+            await flock.stopAnimations(modelId);
+            const shown = bonesOf(template);
+            expect(gap(shown, rest)).to.be.above(0.01);
+            const [stopped] = copiesOf(id);
+            await flock.stopAnimations(stopped.name);
+            await flock.switchAnimation(modelId, { animationName: 'Walk' });
+            for (let i = 0; i < 10; i++) await frame();
+            expect(gap(bonesOf(stopped), shown)).to.be.below(1e-6);
+          });
+
+          it('stops one skinned item in the pose it was showing', async function () {
+            const { id, modelId, template } = await makeFlock('Skin2', { model: 'Bunny.glb' });
+            await flock.switchAnimation(modelId, { animationName: 'Walk' });
+            for (let i = 0; i < 20; i++) await frame();
+            const [stopped, follower] = copiesOf(id);
+            await flock.stopAnimations(stopped.name);
+            const shown = bonesOf(template);
+            expect(gap(bonesOf(stopped), shown)).to.be.below(1e-6);
+            let moved = 0;
+            for (let i = 0; i < 30; i++) {
+              await frame();
+              moved = Math.max(moved, gap(bonesOf(template), shown));
+            }
+            expect(moved).to.be.above(0.01);
+            expect(gap(bonesOf(stopped), shown)).to.be.below(1e-6);
+            expect(gap(bonesOf(follower), bonesOf(template))).to.equal(0);
+          });
+
+          it('shares the skeleton of a skinned template', async function () {
+            const { id, modelId, template } = await makeFlock('Skin', { model: 'Bunny.glb' });
+            await flock.switchAnimation(modelId, { animationName: 'Idle' });
+            const skeletonOf = (item) => {
+              const mesh = item
+                .getChildMeshes(false)
+                .find((m) => m.skeleton ?? m.sourceMesh?.skeleton);
+              return mesh?.skeleton ?? mesh?.sourceMesh?.skeleton;
+            };
+            expect(skeletonOf(template)).to.exist;
+            expect(playing(`${template.name}.Idle`)).to.be.true;
+            for (const item of copiesOf(id))
+              expect(skeletonOf(item)).to.equal(skeletonOf(template));
+          });
+        });
       });
     });
 

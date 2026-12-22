@@ -1491,6 +1491,7 @@ export const flockAnimate = {
           resolve();
           return;
         }
+        flock._holdPose(mesh);
         if (mesh.animations) {
           flock.scene.stopAnimation(mesh);
         }
