@@ -1477,6 +1477,98 @@ export function runChartsTests(flock) {
     });
   });
 
+  describe('Chart redraws @charts', function () {
+    this.timeout(20000);
+    let made;
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 250));
+    const planes = (mesh) =>
+      new Map(
+        mesh
+          .getChildMeshes(false)
+          .filter((child) => !child.metadata?.chartAxes)
+          .map((child) => [child.name.slice(mesh.name.length + 1), child])
+      );
+    const pixels = (plane) => {
+      const texture = plane.material.diffuseTexture;
+      const { width, height } = texture.getSize();
+      return texture.getContext().getImageData(0, 0, width, height).data.join();
+    };
+    const create = (api, options = {}) => {
+      const name = flock[api](`redraw${made.length}`, {
+        table: 'Votes',
+        labels: 'Pet',
+        sizes: 'Count',
+        title: 'Pets',
+        position: [0, 0, 0],
+        ...options,
+      });
+      const mesh = flock.scene.getMeshByName(name);
+      made.push(mesh);
+      return mesh;
+    };
+
+    beforeEach(function () {
+      made = [];
+      flock.tables = new Map();
+      flock.createTable('Votes', ['Pet', 'Count', 'Colour'], [], { Colour: { type: 'color' } });
+      flock.addTableRow('Votes', ['Cat', 3, '#010203']);
+      flock.addTableRow('Votes', ['Dog', 2, '#010204']);
+    });
+
+    afterEach(function () {
+      for (const mesh of made) if (!mesh.isDisposed()) flock.disposeMesh(mesh);
+    });
+
+    for (const api of ['createPieChart', 'createPictogram', 'createBarChart', 'createLineChart']) {
+      it(`${api} keeps its labels, repainting only the changed one`, async function () {
+        const mesh = create(api);
+        await settle();
+        const before = planes(mesh);
+        const painted = new Map([...before].map(([name, plane]) => [name, pixels(plane)]));
+        flock.setTableValue('Votes', 2, 'Pet', 'Hamster');
+        await settle();
+        const after = planes(mesh);
+        expect([...after.keys()]).to.have.members([...before.keys()]);
+        for (const [name, plane] of after) {
+          expect(plane, name).to.equal(before.get(name));
+          expect(pixels(plane) === painted.get(name), name).to.equal(name !== 'label1');
+        }
+      });
+
+      it(`${api} drops the labels of rows that go`, async function () {
+        const mesh = create(api);
+        const textures = flock.scene.textures.length;
+        flock.addTableRow('Votes', ['Fish', 3, '#010205']);
+        await settle();
+        expect(planes(mesh).has('label2')).to.equal(true);
+        flock.deleteTableRow('Votes', 3);
+        await settle();
+        expect(planes(mesh).has('label2')).to.equal(false);
+        expect(flock.scene.textures.length).to.equal(textures);
+      });
+    }
+
+    for (const api of ['createPictogram', 'createBarChart']) {
+      it(`${api} frees colours it no longer uses, but not ones another chart uses`, async function () {
+        const mesh = create(api, { colours: 'Colour' });
+        flock.createTable('Kept', ['Pet', 'Count', 'Colour'], [['Cat', 1, '#010203']]);
+        const other = create(api, { table: 'Kept', colours: 'Colour' });
+        const shared = other.material.subMaterials[0];
+        expect(mesh.material.subMaterials[0]).to.equal(shared);
+        const materials = flock.scene.materials.length;
+        for (let i = 0; i < 4; i++) {
+          flock.setTableValue('Votes', 2, 'Colour', `#0a0b1${i}`);
+          await settle();
+        }
+        expect(flock.scene.materials.length).to.equal(materials);
+        flock.setTableValue('Votes', 1, 'Colour', '#0a0b20');
+        await settle();
+        expect(flock.scene.materials.includes(shared)).to.equal(true);
+        expect(other.material.subMaterials[0]).to.equal(shared);
+      });
+    }
+  });
+
   describe('Line charts @charts', function () {
     this.timeout(20000);
     let made;
@@ -1532,6 +1624,60 @@ export function runChartsTests(flock) {
 
     afterEach(function () {
       for (const mesh of made) if (!mesh.isDisposed()) flock.disposeMesh(mesh);
+    });
+
+    it('labels only some points of a long line, but lists them all', async function () {
+      const days = Array.from({ length: 365 }, (_, i) => [`Day ${i + 1}`, i % 9]);
+      flock.createTable('Year', ['Month', 'Temp'], days);
+      const mesh = chart({ table: 'Year' });
+      const row = (plane) => Number(/\d+$/.exec(plane.name)[0]);
+      const texts = () =>
+        parts(mesh, 'label')
+          .sort((a, b) => row(a) - row(b))
+          .map((plane) => plane.metadata.text);
+      expect(texts()).to.have.length(37);
+      expect(texts().slice(0, 3)).to.deep.equal(['Day 1', 'Day 11', 'Day 21']);
+      expect(twinRows(mesh)).to.have.length(365);
+      const kept = parts(mesh, 'label')[1];
+      flock.createTable('Year', ['Month', 'Temp'], days.slice(0, 100));
+      await settle();
+      expect(texts()).to.have.length(50);
+      expect(texts().slice(0, 3)).to.deep.equal(['Day 1', 'Day 3', 'Day 5']);
+      expect(parts(mesh, 'label')).to.include(kept);
+      expect(kept.metadata.text).to.equal('Day 11');
+    });
+
+    it('sizes and hides each label by its own distance from the camera', function () {
+      const { FreeCamera, Vector3 } = flock.BABYLON;
+      const scene = flock.scene;
+      const own = scene.activeCamera;
+      const camera = new FreeCamera('beside', Vector3.Zero(), scene);
+      try {
+        const days = Array.from({ length: 60 }, (_, i) => [`Day ${i + 1}`, i % 9]);
+        flock.createTable('Days', ['Month', 'Temp'], days);
+        const mesh = chart({ table: 'Days', position: [0, 0, 0] });
+        const label = (i) => parts(mesh, 'label').find((plane) => plane.name.endsWith(`_label${i}`));
+        scene.activeCamera = camera;
+        const lookFrom = (x) => {
+          camera.position.set(x, 2, -4);
+          camera.setTarget(new Vector3(x + 10, 2, 0));
+          scene.render();
+          scene.render();
+        };
+        lookFrom(25);
+        expect(label(55).isVisible).to.equal(true);
+        expect(label(0).isVisible).to.equal(false);
+        const nearSize = label(59).scaling.y;
+        lookFrom(10);
+        expect(label(59).isVisible).to.equal(true);
+        expect(label(59).scaling.y).to.be.greaterThan(nearSize);
+        lookFrom(-40);
+        expect(label(0).isVisible).to.equal(true);
+        expect(label(59).isVisible).to.equal(false);
+      } finally {
+        scene.activeCamera = own;
+        camera.dispose();
+      }
     });
 
     it('is a greased line with labels and a scale', function () {

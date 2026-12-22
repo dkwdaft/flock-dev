@@ -98,6 +98,17 @@ export function runLineChartGeometryTests() {
       expect(layout.numbers.every((n) => Number.isFinite(n.y))).to.equal(true);
     });
 
+    it('labels every point up to a year of weeks, then evenly spaced ones', function () {
+      const labelled = (count) =>
+        lineChartLayout(rows(...Array(count).fill(1))).labels.map((label) => label.row);
+      expect(labelled(52)).to.have.length(52);
+      expect(labelled(61).slice(0, 3)).to.deep.equal([0, 2, 4]);
+      expect(labelled(365).slice(0, 3)).to.deep.equal([0, 10, 20]);
+      expect(labelled(1000)).to.have.length(50);
+      const layout = lineChartLayout(rows(...Array(200).fill(1)));
+      layout.labels.forEach(({ row, x }) => expect(x).to.equal(layout.points[row][0]));
+    });
+
     it('uses a fixed scale, falling back to auto when it would be too long', function () {
       expect(lineChartLayout(rows(2, 6), { scale: 2 }).top).to.equal(3);
       expect(lineChartLayout(rows(0, MAX_DATA_LENGTH * 2), { scale: 1 }).top).to.equal(5);

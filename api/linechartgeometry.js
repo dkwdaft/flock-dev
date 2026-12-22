@@ -7,6 +7,9 @@ import { drawnLines } from './axisgeometry.js';
 export const LINE_CHART_SIZE = 1;
 export const LINE_CHART_WIDTH = 0.15;
 export const LINE_CHART_COLOUR = PIE_PALETTE[1];
+export const MAX_LINE_LABELS = 60;
+
+const LABEL_STEPS = [1, 2, 5, 10, 20, 50];
 
 export function lineChartColumnDefaults(specs) {
   const names = specs.map((spec) => spec?.name).filter((name) => typeof name === 'string');
@@ -81,12 +84,16 @@ export function lineChartLayout(
   const ends = [low, high, ...numbers.map((n) => n.value)].map((value) => value / per);
   const bottom = Math.min(...ends);
   const top = Math.max(...ends);
-  const labels = rows.map((_, r) => ({
-    x: along(r),
-    y: bottom,
-    side: 'below',
-    room: step * Math.SQRT1_2,
-  }));
+  const every = LABEL_STEPS.find((n) => count / n <= MAX_LINE_LABELS);
+  const labels = rows
+    .map((_, r) => ({
+      row: r,
+      x: along(r),
+      y: bottom,
+      side: 'below',
+      room: step * Math.SQRT1_2,
+    }))
+    .filter(({ row }) => row % every === 0);
   const room = step;
   const axes = showAxes
     ? {

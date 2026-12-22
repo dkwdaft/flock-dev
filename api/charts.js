@@ -50,6 +50,7 @@ import {
   LABEL_HIDE_DISTANCE,
   labelPixels,
   paintLabel,
+  sameContent,
   shortLabel,
   whenLabelFontReady,
   worldPerPixel,
@@ -115,11 +116,28 @@ function sliceName(slice) {
   return translate(slice.ticked ? 'table_checkbox_ticked' : 'table_checkbox_unticked');
 }
 
+function chartLabel(chart, part, content, metadata) {
+  const name = `${chart.mesh.name}_${part}`;
+  const kept = chart.spareLabels.get(name);
+  if (!kept) return createLabel(name, content, { parent: chart.mesh, metadata });
+  chart.spareLabels.delete(name);
+  if (!sameContent(kept.content, content)) {
+    kept.content = content;
+    Object.assign(kept.plane.metadata, metadata);
+    paintLabel(kept, kept.font ?? labelPixels());
+  }
+  return kept;
+}
+
+function renewLabels(chart, makeLabels) {
+  chart.spareLabels = new Map(chart.labelParts.map((label) => [label.plane.name, label]));
+  chart.labelParts = makeLabels();
+  for (const label of chart.spareLabels.values()) disposeLabel(label);
+  chart.spareLabels = null;
+}
+
 function addLabel(pie, slice, index) {
-  const label = createLabel(`${pie.mesh.name}_label${index}`, sliceContent(slice), {
-    parent: pie.mesh,
-    metadata: { pieLabel: true },
-  });
+  const label = chartLabel(pie, `label${index}`, sliceContent(slice), { pieLabel: true });
   return Object.assign(label, { slice });
 }
 
@@ -280,11 +298,10 @@ function build(pie) {
   pie.sliceIndex = geometry.sliceIndex;
   pie.slices = slices;
 
-  clearLabels(pie);
-  pie.labelParts = [
+  renewLabels(pie, () => [
     ...slices.map((slice, i) => addLabel(pie, slice, i)),
     ...chartTitle(pie, { main: true }),
-  ];
+  ]);
   sizeLabels(pie);
   sizeLabels(pie);
   updateTwin(pie, slices);
@@ -326,8 +343,7 @@ function tableChanged(name) {
 function whenFontReady(chart) {
   whenLabelFontReady(() => {
     if (!charts.has(chart.mesh)) return;
-    chart.builtKey = null;
-    markDirty(chart);
+    for (const label of chart.labelParts) label.font = null;
   });
 }
 
@@ -424,6 +440,13 @@ function emojiMaterial(pic, emoji) {
   return material;
 }
 
+function setLooks(chart, materials) {
+  const dropped = new Set(chart.multi.subMaterials);
+  chart.multi.subMaterials = materials;
+  for (const material of materials) dropped.delete(material);
+  for (const material of dropped) flock.disposeOldMaterial(material);
+}
+
 function pruneEmojiMaterials(pic, used) {
   for (const [emoji, material] of pic.emojiMaterials) {
     if (used.has(emoji)) continue;
@@ -452,14 +475,8 @@ function amountText(value, step = value) {
 }
 
 function addPictogramLabel(pic, name, text, place) {
-  const label = createLabel(
-    `${pic.mesh.name}_${name}`,
-    { text },
-    {
-      parent: pic.mesh,
-      metadata: { [pic.labelTag ?? 'pictogramLabel']: true, text },
-    }
-  );
+  const metadata = { [pic.labelTag ?? 'pictogramLabel']: true, text };
+  const label = chartLabel(pic, name, { text }, metadata);
   return Object.assign(label, { place });
 }
 
@@ -468,13 +485,10 @@ function sizeRowLabels(pic) {
   const camera = scene?.activeCamera;
   const engine = scene?.getEngine();
   if (!camera || !engine || !pic.labelParts.length) return;
-  const view = worldPerPixel(camera, engine, pic.mesh.getAbsolutePosition());
-  if (!view) return;
   worldScale ??= new flock.BABYLON.Vector3();
   pic.mesh.getWorldMatrix().decompose(worldScale);
   const across = (Math.abs(worldScale.x) + Math.abs(worldScale.y)) / 2 || 1;
   const font = labelPixels();
-  const near = view.depth <= LABEL_HIDE_DISTANCE;
   const front = pic.front ?? -iconDepth(pic.shape, pic.size) / 2;
   basePoint ??= new flock.BABYLON.Vector3();
   let widest = 0;
@@ -487,7 +501,6 @@ function sizeRowLabels(pic) {
     if (label.place.fit === 'width') widest = Math.max(widest, label.layout.bubbleWidth);
   }
   for (const label of pic.labelParts) {
-    label.plane.isVisible = near;
     const place = label.place;
     basePoint.set(place.x, place.y, front);
     flock.BABYLON.Vector3.TransformCoordinatesToRef(
@@ -495,10 +508,12 @@ function sizeRowLabels(pic) {
       pic.mesh.getWorldMatrix(),
       basePoint
     );
-    const screenUnit = (worldPerPixel(camera, engine, basePoint) ?? view).unit;
+    const view = worldPerPixel(camera, engine, basePoint);
+    label.plane.isVisible = view !== null && view.depth <= LABEL_HIDE_DISTANCE;
+    if (!view) continue;
     const extent = place.fit === 'width' ? widest : label.layout.bubbleHeight;
     const fits = (place.room * LABEL_ROOM_SHARE * across) / extent;
-    const smallest = Math.min(screenUnit, fits);
+    const smallest = Math.min(view.unit, fits);
     const unit = place.main ? viewUnit(label, smallest, engine) : smallest;
     const gap = (label.font * LABEL_GAP_SHARE * unit) / across;
     const width = (label.layout.bubbleWidth * unit) / across;
@@ -613,13 +628,14 @@ function buildPictogram(pic) {
   vertexData.applyToMesh(pic.mesh, true);
 
   const used = new Set();
-  pic.multi.subMaterials = geometry.groups.map((group) => {
+  const looks = geometry.groups.map((group) => {
     const row = rows[group.row];
     if (!row) return flock.getOrCreateMaterial('#ffffff', 1);
     if (group.part !== 'decal') return lookMaterial(pic, row, group.row);
     used.add(row.emoji);
     return emojiMaterial(pic, row.emoji);
   });
+  setLooks(pic, looks);
   pruneEmojiMaterials(pic, used);
   pic.mesh.releaseSubMeshes();
   const vertices = geometry.positions.length / 3;
@@ -631,21 +647,18 @@ function buildPictogram(pic) {
   pic.rowIndex = geometry.rowIndex;
   pic.layout = layout;
 
-  clearLabels(pic);
-  pic.labelParts = [
+  renewLabels(pic, () => [
     ...found.map((row, i) =>
       addPictogramLabel(pic, `label${i}`, shortLabel(rowName(row)), layout.labels[i])
     ),
     ...layout.numbers.map((place, i) =>
       addPictogramLabel(pic, `number${i}`, amountText(place.value, layout.each), place)
     ),
-  ];
-  if (layout.key) {
-    pic.labelParts.push(
-      addPictogramLabel(pic, 'key', `= ${amountText(layout.key.value)}`, layout.key)
-    );
-  }
-  pic.labelParts.push(...topTitle(pic, meshTop(pic.mesh)));
+    ...(layout.key
+      ? [addPictogramLabel(pic, 'key', `= ${amountText(layout.key.value)}`, layout.key)]
+      : []),
+    ...topTitle(pic, meshTop(pic.mesh)),
+  ]);
   sizeRowLabels(pic);
   updatePictogramTwin(pic, found);
   refitBody(pic);
@@ -830,8 +843,9 @@ function buildBarChart(bar) {
   vertexData.indices = geometry.indices;
   vertexData.applyToMesh(bar.mesh, true);
 
-  bar.multi.subMaterials = geometry.groups.map((group) =>
-    lookMaterial(bar, rows[group.row], group.row)
+  setLooks(
+    bar,
+    geometry.groups.map((group) => lookMaterial(bar, rows[group.row], group.row))
   );
   bar.mesh.releaseSubMeshes();
   const vertices = geometry.positions.length / 3;
@@ -843,19 +857,20 @@ function buildBarChart(bar) {
   bar.rowIndex = geometry.rowIndex;
   bar.layout = layout;
 
-  clearLabels(bar);
-  bar.labelParts = drawn
-    ? [
-        ...found.map((row, i) =>
-          addPictogramLabel(bar, `label${i}`, shortLabel(rowName(row)), layout.labels[i])
-        ),
-        ...layout.numbers.map((place, i) =>
-          addPictogramLabel(bar, `number${i}`, amountText(place.value), place)
-        ),
-        ...axisTitles(bar, layout.axes),
-      ]
-    : [];
-  bar.labelParts.push(...topTitle(bar, meshTop(bar.mesh)));
+  renewLabels(bar, () => [
+    ...(drawn
+      ? [
+          ...found.map((row, i) =>
+            addPictogramLabel(bar, `label${i}`, shortLabel(rowName(row)), layout.labels[i])
+          ),
+          ...layout.numbers.map((place, i) =>
+            addPictogramLabel(bar, `number${i}`, amountText(place.value), place)
+          ),
+          ...axisTitles(bar, layout.axes),
+        ]
+      : []),
+    ...topTitle(bar, meshTop(bar.mesh)),
+  ]);
   drawAxes(bar, layout.axes, -iconDepth('cube', bar.size) / 2);
   sizeRowLabels(bar);
   updatePictogramTwin(bar, found);
@@ -931,18 +946,17 @@ function buildLineChart(chart) {
   chart.layout = layout;
   flock.setLineShape(mesh, settings);
 
-  clearLabels(chart);
   const labelled = chart.labelColumn !== PICTOGRAM_NONE;
-  chart.labelParts = [
-    ...(labelled ? found : []).map((row, i) =>
-      addPictogramLabel(chart, `label${i}`, shortLabel(rowName(row)), layout.labels[i])
+  renewLabels(chart, () => [
+    ...(labelled ? layout.labels : []).map((place) =>
+      addPictogramLabel(chart, `label${place.row}`, shortLabel(rowName(found[place.row])), place)
     ),
     ...layout.numbers.map((place, i) =>
       addPictogramLabel(chart, `number${i}`, amountText(place.value), place)
     ),
     ...axisTitles(chart, layout.axes),
     ...topTitle(chart, layout.top),
-  ];
+  ]);
   drawAxes(chart, layout.axes, chart.front);
   sizeRowLabels(chart);
   updatePictogramTwin(chart, found);
