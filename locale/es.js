@@ -408,9 +408,9 @@ export default {
   create_pie_chart:
     'añadir gráfico circular %1 que muestra %2 etiquetas: %3 cantidad: %4 colores: %5 \nradio: %6 grosor: %7 %11 x: %8 y: %9 z: %10', // ai
   create_bar_chart:
-    'añadir gráfico de barras %1 que muestra %2 etiquetas: %3 cantidad: %4 colores: %5 material: %6 \ndisposición: %7 escala: %8 %9 %10 números: %11 \ntamaño: %12 %16 x: %13 y: %14 z: %15', // ai
+    'añadir gráfico de barras %1 que muestra %2 etiquetas: %3 cantidad: %4 colores: %5 material: %6 \ndisposición: %7 escala: %8 %9 %10 números: %11 ejes: %12 %13 \ntamaño: %14 %18 x: %15 y: %16 z: %17', // ai
   create_line_chart:
-    'añadir gráfico de líneas %1 que muestra %2 etiquetas: %3 cantidad: %4 color: %5 \nescala: %6 %7 %8 números: %9 \ntamaño: %10 %14 x: %11 y: %12 z: %13', // ai
+    'añadir gráfico de líneas %1 que muestra %2 etiquetas: %3 cantidad: %4 color: %5 \nescala: %6 %7 %8 números: %9 ejes: %10 %11 \ntamaño: %12 %16 x: %13 y: %14 z: %15', // ai
   table_add_row: 'añadir fila a %1 %2 %3 %4 %5', // ai
   table_add_row_end_option: 'al final', // ai
   table_add_row_at_option: 'en la fila', // ai
@@ -1140,6 +1140,9 @@ export default {
   YES_option: 'sí', // ai
   NO_option: 'no', // ai
   NUMBERS_option: 'números', // ai
+  chart_titles_BOTH_option: 'nombre y unidad', // ai
+  chart_titles_NAME_option: 'nombre', // ai
+  chart_titles_UNIT_option: 'unidad', // ai
   LETTERS_option: 'letras', // ai
   ACTION_FORWARD_option: 'adelante', // human
   ACTION_BACKWARD_option: 'atrás', // human

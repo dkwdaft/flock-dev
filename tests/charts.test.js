@@ -1012,6 +1012,14 @@ export function runChartsTests(flock) {
       mesh.refreshBoundingInfo();
       return mesh.getBoundingInfo().boundingBox;
     };
+    const axes = (mesh) => mesh.getChildMeshes(false).filter((child) => child.metadata?.chartAxes);
+    const titles = (mesh) =>
+      mesh
+        .getChildMeshes(false)
+        .filter((child) => /_(value|category)Title$/.test(child.name))
+        .map((child) => child.name.replace(/.*_/, ''));
+    const valueTitle = (mesh) =>
+      mesh.getChildMeshes(false).find((child) => /_valueTitle$/.test(child.name))?.metadata.text;
     const bar = (options) => {
       const name = flock.createBarChart(`bar${made.length}`, {
         table: 'Votes',
@@ -1108,11 +1116,50 @@ export function runChartsTests(flock) {
       ]);
     });
 
+    it('draws axes with titles that are not picked or recoloured', async function () {
+      const mesh = bar();
+      const [axis] = axes(mesh);
+      expect(axes(mesh)).to.have.length(1);
+      expect(axis.isPickable).to.equal(false);
+      expect(axis.getTotalVertices()).to.equal(48);
+      expect(titles(mesh)).to.deep.equal(['valueTitle', 'categoryTitle']);
+      const grey = axis.material.emissiveColor.toHexString();
+      await flock.changeColor(mesh.name, { color: '#00ff00' });
+      expect(axis.material.emissiveColor.toHexString()).to.equal(grey);
+      expect(box(mesh).minimumWorld.y).to.be.closeTo(0, 1e-6);
+    });
+
+    it('titles the value axis with a percent sign or currency symbol', function () {
+      flock.createTable('Shop', ['Item', 'Price', 'Share'], [['Pen', 2, 50]], {
+        Price: { type: 'money', currency: 'GBP' },
+        Share: { type: 'number', format: 'percent' },
+      });
+      expect(valueTitle(bar({ table: 'Shop', labels: 'Item', sizes: 'Price' }))).to.equal(
+        'Price (£)'
+      );
+      expect(valueTitle(bar({ table: 'Shop', labels: 'Item', sizes: 'Share' }))).to.equal(
+        'Share (%)'
+      );
+      expect(valueTitle(bar({ sizes: PIE_COUNT_ROWS, titles: 'UNIT' }))).to.equal('Count');
+    });
+
+    it('leaves the axes out when asked, and removes them with the chart', function () {
+      expect(axes(bar({ axes: false }))).to.have.length(0);
+      expect(titles(made[0])).to.have.length(0);
+      const mesh = bar();
+      const [axis] = axes(mesh);
+      const material = axis.material;
+      flock.disposeMesh(mesh);
+      expect(axis.isDisposed()).to.equal(true);
+      expect(flock.scene.materials).not.to.include(material);
+    });
+
     it('shows one white block when there is nothing to chart', function () {
       const mesh = bar({ labels: 'Missing' });
       const bounds = box(mesh);
       expect(bounds.maximumWorld.y - bounds.minimumWorld.y).to.be.closeTo(1, 1e-6);
       expect(parts(mesh, 'label')).to.have.length(0);
+      expect(axes(mesh)).to.have.length(0);
     });
 
     it('generates a bar chart for the table and columns in the block', function () {
@@ -1126,13 +1173,14 @@ export function runChartsTests(flock) {
         MATERIAL: PICTOGRAM_NONE,
         LAYOUT: 'ROW',
         NUMBERS: 'FALSE',
+        AXES: 'FALSE',
       };
       const inputs = { SCALE: number(2), SIZE: number(1.5), X: number(1), Y: number(2), Z: number(3) };
       const auto = compileFlockProject(
         project({ type: 'create_bar_chart', fields: { ...fields, SCALE_MODE: 'AUTO' }, inputs })
       );
       expect(auto).to.match(
-        /bar = createBarChart\("bar__[^"]+", \{ table: Votes, labels: "Pet", sizes: "Count", colours: "__default__", material: "__none__", layout: "ROW", numbers: false, size: 1\.5, position: \[1, 2, 3\]/
+        /bar = createBarChart\("bar__[^"]+", \{ table: Votes, labels: "Pet", sizes: "Count", colours: "__default__", material: "__none__", layout: "ROW", numbers: false, axes: false, titles: "BOTH", size: 1\.5, position: \[1, 2, 3\]/
       );
       const fixed = compileFlockProject(
         project({ type: 'create_bar_chart', fields: { ...fields, SCALE_MODE: 'UNIT' }, inputs })
@@ -1164,6 +1212,14 @@ export function runChartsTests(flock) {
       return mesh.getBoundingInfo().boundingBox;
     };
     const colour = (mesh) => mesh.metadata.line.colours[0].toLowerCase();
+    const axes = (mesh) => mesh.getChildMeshes(false).filter((child) => child.metadata?.chartAxes);
+    const titles = (mesh) =>
+      mesh
+        .getChildMeshes(false)
+        .filter((child) => /_(value|category)Title$/.test(child.name))
+        .map((child) => child.name.replace(/.*_/, ''));
+    const valueTitle = (mesh) =>
+      mesh.getChildMeshes(false).find((child) => /_valueTitle$/.test(child.name))?.metadata.text;
     const chart = (options) => {
       const name = flock.createLineChart(`chart${made.length}`, {
         table: 'Weather',
@@ -1248,6 +1304,31 @@ export function runChartsTests(flock) {
       ]);
     });
 
+    it('draws axes from the lowest number to the highest', function () {
+      flock.addTableRow('Weather', ['Mar', -4]);
+      const [axis] = axes(chart({ scale: 2 }));
+      axis.refreshBoundingInfo();
+      const { minimum, maximum } = axis.getBoundingInfo().boundingBox;
+      expect(minimum.y).to.be.closeTo(-2 - 0.02, 1e-6);
+      expect(maximum.y).to.be.closeTo(3 + 0.02, 1e-6);
+      expect(titles(axis.parent)).to.deep.equal(['valueTitle', 'categoryTitle']);
+    });
+
+    it('titles the value axis with the column name and unit', function () {
+      flock.createTable('Temps', ['Month', 'High'], [['Jan', 7]], {
+        High: { type: 'number', unit: '°C' },
+      });
+      expect(valueTitle(chart({ table: 'Temps', sizes: 'High' }))).to.equal('High (°C)');
+      expect(valueTitle(chart({ table: 'Temps', sizes: 'High', titles: 'UNIT' }))).to.equal('°C');
+      expect(valueTitle(chart({ table: 'Temps', sizes: 'High', titles: 'NAME' }))).to.equal('High');
+      expect(valueTitle(chart({ titles: 'UNIT' }))).to.equal('Temp');
+    });
+
+    it('has no row title when labels are none, and no axes when asked', function () {
+      expect(titles(chart({ labels: PICTOGRAM_NONE }))).to.deep.equal(['valueTitle']);
+      expect(axes(chart({ axes: false }))).to.have.length(0);
+    });
+
     it('keeps a colour set by code when the table changes', async function () {
       const mesh = chart({ color: '#ef476f' });
       expect(colour(mesh)).to.equal('#ef476f');
@@ -1272,6 +1353,7 @@ export function runChartsTests(flock) {
         LABELS: 'Month',
         SIZES: 'Temp',
         NUMBERS: 'FALSE',
+        AXES: 'FALSE',
       };
       const inputs = {
         COLOR: { shadow: { type: 'colour', fields: { COLOR: '#ef476f' } } },
@@ -1285,7 +1367,7 @@ export function runChartsTests(flock) {
         project({ type: 'create_line_chart', fields: { ...fields, SCALE_MODE: 'AUTO' }, inputs })
       );
       expect(auto).to.match(
-        /chart = createLineChart\("chart__[^"]+", \{ table: Weather, labels: "Month", sizes: "Temp", color: "#ef476f", numbers: false, size: 1\.5, position: \[1, 2, 3\]/
+        /chart = createLineChart\("chart__[^"]+", \{ table: Weather, labels: "Month", sizes: "Temp", color: "#ef476f", numbers: false, axes: false, titles: "BOTH", size: 1\.5, position: \[1, 2, 3\]/
       );
       const fixed = compileFlockProject(
         project({ type: 'create_line_chart', fields: { ...fields, SCALE_MODE: 'UNIT' }, inputs })

@@ -108,7 +108,7 @@ export function paintLabel(label, font) {
   label.layout = layout;
 }
 
-function excludeFromEffects(plane) {
+export function excludeFromEffects(plane) {
   try {
     flock.highlighter?.addExcludedMesh?.(plane);
   } catch {

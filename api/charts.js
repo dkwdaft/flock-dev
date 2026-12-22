@@ -2,6 +2,7 @@ import { liveTable, observeTableRenames, observeTables, tableLabel } from './tab
 import { followTable } from './tableViews.js';
 import { meshRect } from './boards.js';
 import {
+  columnIndex,
   labelAnchor,
   percentText,
   PIE_COUNT_ROWS,
@@ -32,6 +33,7 @@ import {
   lineChartRows,
 } from './linechartgeometry.js';
 import { copyScale } from './copies.js';
+import { AXIS_COLOUR, AXIS_THICKNESS, AXIS_TITLES, axisGeometry } from './axisgeometry.js';
 import { TEXTURE_TILE_SIZE } from '../config.js';
 import {
   registerUITable,
@@ -42,6 +44,7 @@ import { translate } from '../main/translation.js';
 import {
   createLabel,
   disposeLabel,
+  excludeFromEffects,
   fitLabel,
   LABEL_GAP_SHARE,
   LABEL_HIDE_DISTANCE,
@@ -286,6 +289,7 @@ function removeChart(chart) {
   flock.scene?.onPointerObservable.remove(chart.picker);
   dirty.delete(chart);
   clearLabels(chart);
+  clearAxes(chart);
   disposeOwnMaterial(chart.mesh);
   chart.dispose?.();
   flock.scene?.onBeforeRenderObservable.remove(chart.sizer);
@@ -379,7 +383,7 @@ function addPictogramLabel(pic, name, text, place) {
     { text },
     {
       parent: pic.mesh,
-      metadata: { [pic.labelTag ?? 'pictogramLabel']: true },
+      metadata: { [pic.labelTag ?? 'pictogramLabel']: true, text },
     }
   );
   return Object.assign(label, { place });
@@ -400,6 +404,8 @@ function sizeRowLabels(pic) {
   const front = pic.front ?? -iconDepth(pic.shape, pic.size) / 2;
   basePoint ??= new flock.BABYLON.Vector3();
   let widest = 0;
+  let raised = -Infinity;
+  let lowered = Infinity;
   for (const label of pic.labelParts) {
     if (label.font !== font) paintLabel(label, font);
     if (label.place.fit === 'width') widest = Math.max(widest, label.layout.bubbleWidth);
@@ -418,22 +424,27 @@ function sizeRowLabels(pic) {
     const fits = (place.room * LABEL_ROOM_SHARE * across) / extent;
     const unit = Math.min(screenUnit, fits);
     const gap = (font * LABEL_GAP_SHARE * unit) / across;
-    const tilted = place.side === 'below';
+    const width = (label.layout.bubbleWidth * unit) / across;
+    const height = (label.layout.bubbleHeight * unit) / across;
+    const tilted = place.side === 'below' && !place.flat;
+    const shift = { start: width / 2, end: -width / 2 }[place.align] ?? 0;
+    const x = place.x + shift;
     label.plane.rotation.z = tilted ? LABEL_TILT : 0;
     if (tilted) {
-      const width = (label.layout.bubbleWidth * unit) / across;
-      const height = (label.layout.bubbleHeight * unit) / across;
       const reach = width / 2 - height / 2;
-      label.anchor.position.set(
-        place.x - reach * Math.cos(LABEL_TILT),
-        place.y - gap - height / 2 - reach * Math.sin(LABEL_TILT),
-        front
-      );
+      const y = place.y - gap - height / 2 - reach * Math.sin(LABEL_TILT);
+      const drop = (width * Math.sin(LABEL_TILT) + height * Math.cos(LABEL_TILT)) / 2;
+      lowered = Math.min(lowered, y - drop);
+      label.anchor.position.set(place.x - reach * Math.cos(LABEL_TILT), y, front);
+    } else if (place.side === 'below') {
+      const y = Math.min(place.y, place.clear ? lowered : Infinity) - gap - height / 2;
+      if (!place.title) lowered = Math.min(lowered, y - height / 2);
+      label.anchor.position.set(x, y, front);
     } else if (place.side === 'above') {
-      const height = (label.layout.bubbleHeight * unit) / across;
-      label.anchor.position.set(place.x, place.y + gap + height / 2, front);
+      const y = Math.max(place.y, place.clear ? raised : -Infinity) + gap + height / 2;
+      if (!place.title) raised = Math.max(raised, y + height / 2);
+      label.anchor.position.set(x, y, front);
     } else {
-      const width = (label.layout.bubbleWidth * unit) / across;
       const side = place.side === 'right' ? 1 : -1;
       label.anchor.position.set(place.x + side * (gap + width / 2), place.y, front);
     }
@@ -577,6 +588,90 @@ function readPictogramOptions(pic, options) {
   if ('numbers' in options) pic.numbers = options.numbers !== false;
 }
 
+function clearAxes(chart) {
+  const mesh = chart.axisMesh;
+  if (!mesh) return;
+  mesh.material?.dispose();
+  if (!mesh.isDisposed()) mesh.dispose();
+  chart.axisMesh = null;
+}
+
+function axisMesh(chart) {
+  if (chart.axisMesh && !chart.axisMesh.isDisposed()) return chart.axisMesh;
+  const { BABYLON, scene } = flock;
+  const mesh = new BABYLON.Mesh(`${chart.mesh.name}_axes`, scene);
+  mesh.parent = chart.mesh;
+  mesh.isPickable = false;
+  mesh.checkCollisions = false;
+  mesh.receiveShadows = false;
+  mesh.metadata = { isTextPlane: true, chartAxes: true };
+  const material = new BABYLON.StandardMaterial(`${mesh.name}_material`, scene);
+  material.disableLighting = true;
+  material.diffuseColor = BABYLON.Color3.Black();
+  material.specularColor = BABYLON.Color3.Black();
+  material.emissiveColor = BABYLON.Color3.FromHexString(AXIS_COLOUR);
+  material.backFaceCulling = false;
+  mesh.material = material;
+  excludeFromEffects(mesh);
+  chart.axisMesh = mesh;
+  return mesh;
+}
+
+function drawAxes(chart, axes, z) {
+  const lines = axes?.lines ?? [];
+  if (!lines.length) {
+    clearAxes(chart);
+    return;
+  }
+  const geometry = axisGeometry(lines, { thickness: AXIS_THICKNESS * chart.size, z });
+  const vertexData = new flock.BABYLON.VertexData();
+  vertexData.positions = geometry.positions;
+  vertexData.normals = geometry.normals;
+  vertexData.indices = geometry.indices;
+  vertexData.applyToMesh(axisMesh(chart), true);
+}
+
+function columnUnit(chart) {
+  const table = pieData(chart);
+  const spec = table.specs?.[columnIndex(table.columns.map(String), chart.sizes)];
+  if (spec?.type === 'money') {
+    return new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency: spec.currency,
+      currencyDisplay: 'narrowSymbol',
+    })
+      .formatToParts(0)
+      .find((part) => part.type === 'currency')?.value;
+  }
+  if (spec?.type !== 'number') return '';
+  return spec.format === 'percent' ? '%' : (spec.unit ?? '');
+}
+
+function valueTitle(chart) {
+  const name = columnHeading(chart);
+  const unit = chart.sizes === PIE_COUNT_ROWS ? '' : columnUnit(chart);
+  if (!unit || chart.axisTitle === 'NAME') return name;
+  return chart.axisTitle === 'UNIT' ? unit : `${name} (${unit})`;
+}
+
+const axisTitle = (value) => {
+  const upper = String(value ?? '').toUpperCase();
+  return AXIS_TITLES.includes(upper) ? upper : 'BOTH';
+};
+
+function axisTitles(chart, axes) {
+  if (!axes) return [];
+  const titles = [
+    addPictogramLabel(chart, 'valueTitle', shortLabel(valueTitle(chart)), axes.value),
+  ];
+  if (chart.labelColumn !== PICTOGRAM_NONE) {
+    titles.push(
+      addPictogramLabel(chart, 'categoryTitle', shortLabel(chart.labelColumn), axes.category)
+    );
+  }
+  return titles;
+}
+
 const barArrangement = (layout) => {
   const upper = String(layout ?? '').toUpperCase();
   return BAR_LAYOUTS.includes(upper) ? upper : 'STACK';
@@ -598,6 +693,8 @@ function buildBarChart(bar) {
     bar.scale,
     bar.size,
     bar.numbers,
+    bar.axes,
+    bar.axes && valueTitle(bar),
     bar.override,
   ]);
   if (key === bar.builtKey) return;
@@ -608,6 +705,7 @@ function buildBarChart(bar) {
     layout: bar.arrangement,
     scale: drawn ? bar.scale : 1 / bar.size,
     numbers: bar.numbers && drawn,
+    axes: bar.axes && drawn,
   });
   const geometry = pictogramGeometry(layout, {
     shape: 'cube',
@@ -643,8 +741,10 @@ function buildBarChart(bar) {
         ...layout.numbers.map((place, i) =>
           addPictogramLabel(bar, `number${i}`, amountText(place.value), place)
         ),
+        ...axisTitles(bar, layout.axes),
       ]
     : [];
+  drawAxes(bar, layout.axes, -iconDepth('cube', bar.size) / 2);
   sizeRowLabels(bar);
   updatePictogramTwin(bar, found);
 
@@ -663,6 +763,8 @@ function readBarChartOptions(bar, options) {
   if ('scale' in options) bar.scale = copyScale(options.scale);
   if ('size' in options) bar.size = size(options.size, BAR_SIZE);
   if ('numbers' in options) bar.numbers = options.numbers !== false;
+  if ('axes' in options) bar.axes = options.axes !== false;
+  if ('titles' in options) bar.axisTitle = axisTitle(options.titles);
 }
 
 function keepChartBounds(chart) {
@@ -698,6 +800,8 @@ function buildLineChart(chart) {
     chart.scale,
     chart.size,
     chart.numbers,
+    chart.axes,
+    chart.axes && valueTitle(chart),
   ]);
   if (key === chart.builtKey) return;
   chart.builtKey = key;
@@ -706,6 +810,7 @@ function buildLineChart(chart) {
     size: chart.size,
     scale: chart.scale,
     numbers: chart.numbers,
+    axes: chart.axes,
   });
   const mesh = chart.mesh;
   const width = LINE_CHART_WIDTH * chart.size;
@@ -726,7 +831,9 @@ function buildLineChart(chart) {
     ...layout.numbers.map((place, i) =>
       addPictogramLabel(chart, `number${i}`, amountText(place.value), place)
     ),
+    ...axisTitles(chart, layout.axes),
   ];
+  drawAxes(chart, layout.axes, chart.front);
   sizeRowLabels(chart);
   updatePictogramTwin(chart, found);
 }
@@ -742,6 +849,8 @@ function readLineChartOptions(chart, options) {
     chart.front = -LINE_CHART_WIDTH * chart.size;
   }
   if ('numbers' in options) chart.numbers = options.numbers !== false;
+  if ('axes' in options) chart.axes = options.axes !== false;
+  if ('titles' in options) chart.axisTitle = axisTitle(options.titles);
 }
 
 function readPieOptions(pie, options) {
@@ -907,6 +1016,8 @@ export const flockCharts = {
       color = LINE_CHART_COLOUR,
       scale = null,
       numbers = true,
+      axes = true,
+      titles = 'BOTH',
       size: chartSize = LINE_CHART_SIZE,
       ...placing
     } = {}
@@ -925,6 +1036,8 @@ export const flockCharts = {
           color,
           scale,
           numbers,
+          axes,
+          titles,
           size: chartSize,
         }),
       prepare: keepChartBounds,
@@ -944,6 +1057,8 @@ export const flockCharts = {
       layout = 'STACK',
       scale = null,
       numbers = true,
+      axes = true,
+      titles = 'BOTH',
       size: barSize = BAR_SIZE,
       ...placing
     } = {}
@@ -970,6 +1085,8 @@ export const flockCharts = {
           layout,
           scale,
           numbers,
+          axes,
+          titles,
           size: barSize,
         }),
       build: buildBarChart,

@@ -3,6 +3,7 @@ import { PIE_COUNT_ROWS, PIE_DEFAULT_COLOURS, PIE_PALETTE } from '../api/piegeom
 import { PICTOGRAM_NONE } from '../api/pictogramgeometry.js';
 import { MAX_DATA_LENGTH } from '../config.js';
 import { BAR_LENGTH, barColumnDefaults, barLayout, barRows, tickStep } from '../api/bargeometry.js';
+import { axisGeometry } from '../api/axisgeometry.js';
 
 const votes = {
   columns: ['Pet', 'Votes', 'Colour'],
@@ -18,6 +19,12 @@ const votes = {
 };
 
 const rows = (...values) => values.map((value, i) => ({ label: `row${i}`, value }));
+
+function near(actual, expected) {
+  const want = expected.flat();
+  expect(actual.flat()).to.have.length(want.length);
+  actual.flat().forEach((value, i) => expect(value).to.be.closeTo(want[i], 1e-9));
+}
 const length = (bar) => bar.fraction;
 
 export function runBarGeometryTests() {
@@ -129,6 +136,53 @@ export function runBarGeometryTests() {
       expect(layout.labels.map((label) => label.side)).to.deep.equal(['left', 'left']);
       expect(layout.numbers.every((n) => n.side === 'above' && n.y === 2.3)).to.equal(true);
       expect(layout.width).to.equal(4);
+    });
+
+    it('draws axes up the numbers edge and along the base in a stack', function () {
+      const { axes } = barLayout(rows(7, 2), { scale: 1 });
+      near(axes.lines, [
+        [-1.15, 0, -1.15, 8],
+        [-1.15, 0, 1.15, 0],
+      ]);
+      expect(axes.value).to.include({ side: 'above', align: 'start', y: 8 });
+      expect(axes.value.x).to.be.closeTo(-1.15, 1e-9);
+      expect(axes.category).to.include({ side: 'below', flat: true, clear: true, x: 0, y: 0 });
+    });
+
+    it('draws axes along the top and down the bar starts in a row', function () {
+      const { axes } = barLayout(rows(4, 2), { layout: 'ROW', scale: 1 });
+      near(axes.lines, [
+        [-2, 2.3, 2, 2.3],
+        [-2, 0, -2, 2.3],
+      ]);
+      expect(axes.value).to.include({ side: 'above', clear: true });
+      expect(axes.category).to.include({ side: 'below', flat: true, align: 'end' });
+    });
+
+    it('runs the value axis to the longest bar when the numbers are off', function () {
+      near(barLayout(rows(7, 2), { scale: 1, numbers: false }).axes.lines[0], [-1.15, 0, -1.15, 7]);
+    });
+
+    it('leaves the axes out when asked', function () {
+      expect(barLayout(rows(7, 2), { axes: false }).axes).to.equal(null);
+    });
+
+    it('builds a thin box for each axis line', function () {
+      const geometry = axisGeometry(
+        [
+          [0, 0, 0, 2],
+          [0, 0, 3, 0],
+        ],
+        { thickness: 0.2, z: -1 }
+      );
+      expect(geometry.positions).to.have.length(48 * 3);
+      expect(geometry.indices).to.have.length(72);
+      const xs = geometry.positions.filter((_, i) => i % 3 === 0);
+      const ys = geometry.positions.filter((_, i) => i % 3 === 1);
+      const zs = geometry.positions.filter((_, i) => i % 3 === 2);
+      near([Math.min(...xs), Math.max(...xs)], [-0.1, 3.1]);
+      near([Math.min(...ys), Math.max(...ys)], [-0.1, 2.1]);
+      near([Math.min(...zs), Math.max(...zs)], [-1.1, -0.9]);
     });
   });
 }

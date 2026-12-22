@@ -870,6 +870,7 @@ export const cases = {
               LAYOUT: 'ROW',
               SCALE_MODE: 'UNIT',
               NUMBERS: 'TRUE',
+              AXES: 'FALSE',
             },
             inputs: { SCALE: num(2), SIZE: num(1), X: num(0), Y: num(1), Z: num(2) },
           }
@@ -910,6 +911,8 @@ export const cases = {
               SIZES: 'Temp',
               SCALE_MODE: 'UNIT',
               NUMBERS: 'TRUE',
+              AXES: 'TRUE',
+              AXIS_TITLES: 'UNIT',
             },
             inputs: {
               COLOR: { shadow: { type: 'colour', fields: { COLOR: '#ef476f' } } },

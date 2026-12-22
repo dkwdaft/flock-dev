@@ -106,9 +106,9 @@ const PIE_FIELDS = new Set(['TABLE', 'LABELS', 'SIZES', 'COLOURS']);
 const PIE_CHANGES = new Set([...PIE_FIELDS, 'RADIUS', 'THICKNESS']);
 const PICTOGRAM_FIELDS = new Set(['TABLE', 'LABELS', 'SIZES', 'SHAPE', 'LAYOUT', 'NUMBERS', 'EMOJI', 'COLOURS', 'MATERIAL']);
 const PICTOGRAM_CHANGES = new Set([...PICTOGRAM_FIELDS, 'EACH', 'SIZE']);
-const BAR_FIELDS = new Set(['TABLE', 'LABELS', 'SIZES', 'COLOURS', 'MATERIAL', 'LAYOUT', 'SCALE_MODE', 'NUMBERS']);
+const BAR_FIELDS = new Set(['TABLE', 'LABELS', 'SIZES', 'COLOURS', 'MATERIAL', 'LAYOUT', 'SCALE_MODE', 'NUMBERS', 'AXES', 'AXIS_TITLES']);
 const BAR_CHANGES = new Set([...BAR_FIELDS, 'SCALE', 'SIZE']);
-const LINE_CHART_FIELDS = new Set(['TABLE', 'LABELS', 'SIZES', 'SCALE_MODE', 'NUMBERS']);
+const LINE_CHART_FIELDS = new Set(['TABLE', 'LABELS', 'SIZES', 'SCALE_MODE', 'NUMBERS', 'AXES', 'AXIS_TITLES']);
 const LINE_CHART_CHANGES = new Set([...LINE_CHART_FIELDS, 'COLOR', 'SCALE', 'SIZE']);
 const BOARD_CHANGES = new Set(['TABLE', 'WIDTH', 'HEIGHT', 'ROWS', 'SIZE']);
 
@@ -775,6 +775,8 @@ export function readBarChartFromBlock(block) {
     layout: block.getFieldValue('LAYOUT'),
     scale: block.getFieldValue('SCALE_MODE') === 'UNIT' ? readNumberInput(block, 'SCALE', 1) : null,
     numbers: block.getFieldValue('NUMBERS') !== 'FALSE',
+    axes: block.getFieldValue('AXES') !== 'FALSE',
+    titles: block.getFieldValue('AXIS_TITLES'),
     size: readNumberInput(block, 'SIZE', 1),
   };
 }
@@ -787,6 +789,8 @@ export function readLineChartFromBlock(block) {
     color: readColourFromInputOrShadow(block, 'COLOR').value ?? LINE_CHART_COLOUR,
     scale: block.getFieldValue('SCALE_MODE') === 'UNIT' ? readNumberInput(block, 'SCALE', 1) : null,
     numbers: block.getFieldValue('NUMBERS') !== 'FALSE',
+    axes: block.getFieldValue('AXES') !== 'FALSE',
+    titles: block.getFieldValue('AXIS_TITLES'),
     size: readNumberInput(block, 'SIZE', 1),
   };
 }

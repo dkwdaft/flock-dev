@@ -119,6 +119,8 @@ export function registerTablesGenerators(javascriptGenerator) {
       `layout: ${field('LAYOUT', 'STACK')}`,
       ...(fixed ? [`scale: ${value(block, 'SCALE', '1')}`] : []),
       `numbers: ${block.getFieldValue('NUMBERS') !== 'FALSE'}`,
+      `axes: ${block.getFieldValue('AXES') !== 'FALSE'}`,
+      `titles: ${field('AXIS_TITLES', 'BOTH')}`,
       `size: ${value(block, 'SIZE', String(BAR_SIZE))}`,
       `position: ${getPositionTuple(block)}`,
     ]);
@@ -134,6 +136,8 @@ export function registerTablesGenerators(javascriptGenerator) {
       `color: ${value(block, 'COLOR', JSON.stringify(LINE_CHART_COLOUR))}`,
       ...(fixed ? [`scale: ${value(block, 'SCALE', '1')}`] : []),
       `numbers: ${block.getFieldValue('NUMBERS') !== 'FALSE'}`,
+      `axes: ${block.getFieldValue('AXES') !== 'FALSE'}`,
+      `titles: ${field('AXIS_TITLES', 'BOTH')}`,
       `size: ${value(block, 'SIZE', String(LINE_CHART_SIZE))}`,
       `position: ${getPositionTuple(block)}`,
     ]);

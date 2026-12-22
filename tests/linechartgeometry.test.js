@@ -23,6 +23,12 @@ const weather = {
 
 const rows = (...values) => values.map((value, i) => ({ label: `row${i}`, value }));
 
+function near(actual, expected) {
+  const want = expected.flat();
+  expect(actual.flat()).to.have.length(want.length);
+  actual.flat().forEach((value, i) => expect(value).to.be.closeTo(want[i], 1e-9));
+}
+
 export function runLineChartGeometryTests() {
   describe('api/linechartgeometry @linechartgeometry', function () {
     it('picks the first column for labels and a number column for amounts', function () {
@@ -104,6 +110,25 @@ export function runLineChartGeometryTests() {
 
     it('leaves the numbers out when asked', function () {
       expect(lineChartLayout(rows(1, 2), { numbers: false }).numbers).to.deep.equal([]);
+    });
+
+    it('draws a value axis over every number and a base line at zero', function () {
+      const { axes } = lineChartLayout(rows(3, 6, -4), { scale: 2 });
+      near(axes.lines, [
+        [-1.8, -2, -1.8, 3],
+        [-1.8, 0, 1.8, 0],
+      ]);
+      expect(axes.value).to.include({ side: 'above', align: 'start', y: 3 });
+      expect(axes.category).to.include({ side: 'below', flat: true, clear: true, y: -2 });
+      expect(axes.category.x).to.be.closeTo(0, 1e-9);
+    });
+
+    it('keeps only the base line when there is nothing to chart', function () {
+      near(lineChartLayout([]).axes.lines, [[-0.5, 0, 0.5, 0]]);
+    });
+
+    it('leaves the axes out when asked', function () {
+      expect(lineChartLayout(rows(1, 2), { axes: false }).axes).to.equal(null);
     });
   });
 }

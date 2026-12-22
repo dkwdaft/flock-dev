@@ -3,6 +3,7 @@ import { PICTOGRAM_NONE, ROW_STEP } from './pictogramgeometry.js';
 import { BAR_LENGTH, tickStep } from './bargeometry.js';
 import { MAX_LINE_POINTS } from './linegeometry.js';
 import { MAX_DATA_LENGTH } from '../config.js';
+import { drawnLines } from './axisgeometry.js';
 
 export const LINE_CHART_SIZE = 1;
 export const LINE_CHART_WIDTH = 0.15;
@@ -54,7 +55,7 @@ export function lineChartRows(table, { labels, sizes } = {}) {
 
 export function lineChartLayout(
   rows,
-  { size = LINE_CHART_SIZE, scale = null, numbers: showNumbers = true } = {}
+  { size = LINE_CHART_SIZE, scale = null, numbers: showNumbers = true, axes: showAxes = true } = {}
 ) {
   const count = rows.length;
   const step = size * ROW_STEP;
@@ -92,5 +93,27 @@ export function lineChartLayout(
       numbers.push({ value, room: tick / per, x: start, y: value / per, side: 'left' });
     }
   }
-  return { per, points, labels, numbers, start, width, bottom: low / per, top: high / per };
+  const ends = [low, high, ...numbers.map((n) => n.value)].map((value) => value / per);
+  const bottom = Math.min(...ends);
+  const top = Math.max(...ends);
+  const room = step;
+  const axes = showAxes
+    ? {
+        lines: drawnLines([
+          [start, bottom, start, top],
+          [start, 0, start + width, 0],
+        ]),
+        value: { x: start, y: top, side: 'above', align: 'start', room, title: true },
+        category: {
+          x: start + width / 2,
+          y: low / per,
+          side: 'below',
+          flat: true,
+          clear: true,
+          room,
+          title: true,
+        },
+      }
+    : null;
+  return { per, points, labels, numbers, start, width, bottom: low / per, top: high / per, axes };
 }

@@ -473,9 +473,9 @@ export default {
   create_pie_chart:
     'add pie chart %1 showing %2 labels: %3 amount: %4 colors: %5 \nradius: %6 thickness: %7 %11 x: %8 y: %9 z: %10',
   create_bar_chart:
-    'add bar chart %1 showing %2 labels: %3 amount: %4 colors: %5 material: %6 \nlayout: %7 scale: %8 %9 %10 numbers: %11 \nsize: %12 %16 x: %13 y: %14 z: %15',
+    'add bar chart %1 showing %2 labels: %3 amount: %4 colors: %5 material: %6 \nlayout: %7 scale: %8 %9 %10 numbers: %11 axes: %12 %13 \nsize: %14 %18 x: %15 y: %16 z: %17',
   create_line_chart:
-    'add line chart %1 showing %2 labels: %3 amount: %4 color: %5 \nscale: %6 %7 %8 numbers: %9 \nsize: %10 %14 x: %11 y: %12 z: %13',
+    'add line chart %1 showing %2 labels: %3 amount: %4 color: %5 \nscale: %6 %7 %8 numbers: %9 axes: %10 %11 \nsize: %12 %16 x: %13 y: %14 z: %15',
   table_add_row: 'add row to %1 %2 %3 %4 %5',
   table_add_row_end_option: 'at end',
   table_add_row_at_option: 'at row',
@@ -1658,6 +1658,9 @@ export default {
     'Add one copy of an object for each row of a table. Volume, width, height, depth, y, color, material, alpha, label and note can come from columns. Y raises each object above the base of the object. Set a scale to compare collections. The collection is centred on the position of the object. Spacing is the distance from the middle of one object to the next. Click an object to play its note. The object is the first item. It changes when the table changes.',
   copies_link_none: 'none',
   copies_scale_AUTO_option: 'auto',
+  chart_titles_BOTH_option: 'name and unit',
+  chart_titles_NAME_option: 'name',
+  chart_titles_UNIT_option: 'unit',
   copies_scale_UNIT_option: '1 unit =',
   create_pie_chart_tooltip:
     'Add a 3D pie chart of a table. Each label gets one slice. Its size is the amount from a number column, or from counting rows. It changes when the table changes.',

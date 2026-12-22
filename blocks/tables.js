@@ -29,6 +29,7 @@ import {
   pictogramColumnDefaults,
 } from '../api/pictogramgeometry.js';
 import { BAR_LAYOUTS, barColumnDefaults } from '../api/bargeometry.js';
+import { AXIS_TITLES } from '../api/axisgeometry.js';
 import { lineChartColumnDefaults } from '../api/linechartgeometry.js';
 import { NO_LINK, TABLE_COPIES_TYPE, copyColumnDefaults } from '../api/copies.js';
 import { isProjectLoading } from '../main/projectLoading.js';
@@ -1066,6 +1067,12 @@ export function defineTableBlocks() {
         { type: 'input_dummy', name: 'SCALE_ROW' },
         { type: 'input_value', name: 'SCALE', check: 'Number' },
         { type: 'field_checkbox', name: 'NUMBERS', checked: true },
+        { type: 'field_checkbox', name: 'AXES', checked: true },
+        {
+          type: 'field_dropdown',
+          name: 'AXIS_TITLES',
+          options: AXIS_TITLES.map((value) => [getOption(`chart_titles_${value}`), value]),
+        },
         { type: 'input_value', name: 'SIZE', check: 'Number' },
         { type: 'input_value', name: 'X', check: 'Number' },
         { type: 'input_value', name: 'Y', check: 'Number' },
@@ -1084,6 +1091,13 @@ export function defineTableBlocks() {
       };
       this.getField('SCALE_MODE').setValidator(showScale);
       showScale(this.getFieldValue('SCALE_MODE'));
+      const showTitles = (shown) => {
+        this.getField('AXIS_TITLES').setVisible(shown !== 'FALSE' && shown !== false);
+        if (this.rendered) this.queueRender();
+        return shown;
+      };
+      this.getField('AXES').setValidator(showTitles);
+      showTitles(this.getFieldValue('AXES'));
       registerBlockHandler(this, (changeEvent) => handleChartEvent(this, changeEvent));
       addDoMutatorWithToggleBehavior(this);
       addInitialTransformRows(this);
@@ -1115,6 +1129,12 @@ export function defineTableBlocks() {
         { type: 'input_dummy', name: 'SCALE_ROW' },
         { type: 'input_value', name: 'SCALE', check: 'Number' },
         { type: 'field_checkbox', name: 'NUMBERS', checked: true },
+        { type: 'field_checkbox', name: 'AXES', checked: true },
+        {
+          type: 'field_dropdown',
+          name: 'AXIS_TITLES',
+          options: AXIS_TITLES.map((value) => [getOption(`chart_titles_${value}`), value]),
+        },
         { type: 'input_value', name: 'SIZE', check: 'Number' },
         { type: 'input_value', name: 'X', check: 'Number' },
         { type: 'input_value', name: 'Y', check: 'Number' },
@@ -1133,6 +1153,13 @@ export function defineTableBlocks() {
       };
       this.getField('SCALE_MODE').setValidator(showScale);
       showScale(this.getFieldValue('SCALE_MODE'));
+      const showTitles = (shown) => {
+        this.getField('AXIS_TITLES').setVisible(shown !== 'FALSE' && shown !== false);
+        if (this.rendered) this.queueRender();
+        return shown;
+      };
+      this.getField('AXES').setValidator(showTitles);
+      showTitles(this.getFieldValue('AXES'));
       registerBlockHandler(this, (changeEvent) => handleChartEvent(this, changeEvent));
       addDoMutatorWithToggleBehavior(this);
       addInitialTransformRows(this);

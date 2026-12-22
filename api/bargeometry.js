@@ -1,6 +1,7 @@
 import { PIE_COUNT_ROWS, PIE_DEFAULT_COLOURS } from './piegeometry.js';
 import { PICTOGRAM_NONE, pictogramRows, ROW_STEP } from './pictogramgeometry.js';
 import { MAX_DATA_LENGTH } from '../config.js';
+import { drawnLines } from './axisgeometry.js';
 
 export const BAR_LAYOUTS = ['STACK', 'ROW'];
 export const BAR_SIZE = 1;
@@ -52,7 +53,13 @@ export function tickStep(largest, whole = false) {
 
 export function barLayout(
   rows,
-  { size = BAR_SIZE, layout = 'STACK', scale = null, numbers: showNumbers = true } = {}
+  {
+    size = BAR_SIZE,
+    layout = 'STACK',
+    scale = null,
+    numbers: showNumbers = true,
+    axes: showAxes = true,
+  } = {}
 ) {
   const count = rows.length;
   const stack = layout !== 'ROW';
@@ -105,5 +112,37 @@ export function barLayout(
   const start = -width / 2;
   for (const icon of icons) icon.left += start;
   for (const label of [...labels, ...numbers]) label.x += start;
-  return { per, icons, labels, numbers, key: null, start, width };
+  const end = Math.max(longest, ...numbers.map((n) => n.value / per));
+  const axes = showAxes ? barAxes({ stack, start, width, top, end, size }) : null;
+  return { per, icons, labels, numbers, key: null, start, width, axes };
+}
+
+function barAxes({ stack, start, width, top, end, size }) {
+  const room = size * ROW_STEP;
+  if (stack) {
+    return {
+      lines: drawnLines([
+        [start, 0, start, end],
+        [start, 0, start + width, 0],
+      ]),
+      value: { x: start, y: end, side: 'above', align: 'start', room, title: true },
+      category: {
+        x: start + width / 2,
+        y: 0,
+        side: 'below',
+        flat: true,
+        clear: true,
+        room,
+        title: true,
+      },
+    };
+  }
+  return {
+    lines: drawnLines([
+      [start, top, start + end, top],
+      [start, 0, start, top],
+    ]),
+    value: { x: start, y: top, side: 'above', align: 'start', clear: true, room, title: true },
+    category: { x: start, y: 0, side: 'below', flat: true, align: 'end', room, title: true },
+  };
 }

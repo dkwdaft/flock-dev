@@ -1249,6 +1249,8 @@ export function registerApiExecutors(map) {
       opt.constant('layout', block.getFieldValue('LAYOUT') ?? 'STACK'),
       ...(block.getFieldValue('SCALE_MODE') === 'UNIT' ? [opt.input('scale', 'SCALE', 1)] : []),
       opt.constant('numbers', block.getFieldValue('NUMBERS') !== 'FALSE'),
+      opt.constant('axes', block.getFieldValue('AXES') !== 'FALSE'),
+      opt.constant('titles', block.getFieldValue('AXIS_TITLES') ?? 'BOTH'),
       opt.input('size', 'SIZE', BAR_SIZE),
       opt.tuple('position'),
     ])(block, c)
@@ -1261,6 +1263,8 @@ export function registerApiExecutors(map) {
       opt.input('color', 'COLOR', LINE_CHART_COLOUR),
       ...(block.getFieldValue('SCALE_MODE') === 'UNIT' ? [opt.input('scale', 'SCALE', 1)] : []),
       opt.constant('numbers', block.getFieldValue('NUMBERS') !== 'FALSE'),
+      opt.constant('axes', block.getFieldValue('AXES') !== 'FALSE'),
+      opt.constant('titles', block.getFieldValue('AXIS_TITLES') ?? 'BOTH'),
       opt.input('size', 'SIZE', LINE_CHART_SIZE),
       opt.tuple('position'),
     ])(block, c)
