@@ -2,7 +2,6 @@ import { liveTable, observeTableRenames, observeTables, tableLabel } from './tab
 import { followTable } from './tableViews.js';
 import { meshRect } from './boards.js';
 import {
-  columnIndex,
   labelAnchor,
   percentText,
   PIE_COUNT_ROWS,
@@ -33,6 +32,7 @@ import {
   lineChartLayout,
   lineChartRows,
 } from './linechartgeometry.js';
+import { tableColumnIndex } from './chartrows.js';
 import { copyScale } from './copies.js';
 import { createHullShape } from './physics.js';
 import { AXIS_COLOUR, AXIS_THICKNESS, AXIS_TITLES, axisGeometry } from './axisgeometry.js';
@@ -733,7 +733,7 @@ function drawAxes(chart, axes, z) {
 
 function columnUnit(chart, column) {
   const table = pieData(chart);
-  const spec = table.specs?.[columnIndex(table.columns.map(String), column)];
+  const spec = table.specs?.[tableColumnIndex(table, column)];
   if (spec?.type === 'money') {
     return new Intl.NumberFormat(undefined, {
       style: 'currency',

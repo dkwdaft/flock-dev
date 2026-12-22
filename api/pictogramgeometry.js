@@ -1,14 +1,8 @@
 import { normaliseColourInput } from '../blocks/colourvalidation.js';
 import { normaliseEmoji } from '../blocks/emoji.js';
 import { materialFile } from './tables.js';
-import {
-  addAmounts,
-  columnIndex,
-  paletteColours,
-  PIE_COUNT_ROWS,
-  PIE_DEFAULT_COLOURS,
-  sizeOf,
-} from './piegeometry.js';
+import { chartRows, tableColumnIndex } from './chartrows.js';
+import { paletteColours, PIE_COUNT_ROWS, PIE_DEFAULT_COLOURS } from './piegeometry.js';
 
 export const PICTOGRAM_NONE = '__none__';
 export const PICTOGRAM_SHAPES = ['cube', 'disc'];
@@ -43,8 +37,7 @@ export function pictogramColumnDefaults(specs) {
   };
 }
 
-const linked = (columns, name) =>
-  name === PICTOGRAM_NONE || name === PIE_DEFAULT_COLOURS ? -1 : columnIndex(columns, name);
+const linked = (name) => (name === PICTOGRAM_NONE || name === PIE_DEFAULT_COLOURS ? null : name);
 
 export function pictogramRows(
   table,
@@ -58,45 +51,20 @@ export function pictogramRows(
     most = MAX_PICTOGRAM_ROWS,
   } = {}
 ) {
-  const columns = Array.isArray(table?.columns) ? table.columns.map(String) : [];
-  const rows = Array.isArray(table?.rows) ? table.rows : [];
-  const labelAt = columnIndex(columns, labels);
-  if (labelAt === -1) return [];
-  const counting = sizes === PIE_COUNT_ROWS;
-  const sizeAt = counting ? -1 : columnIndex(columns, sizes);
-  if (!counting && sizeAt === -1) return [];
-  const emojiAt = linked(columns, emoji);
-  const colourAt = linked(columns, colours);
-  const materialAt = linked(columns, material);
-
-  const byLabel = new Map();
-  for (const row of rows) {
-    if (!Array.isArray(row)) continue;
-    const raw = row[labelAt];
-    const label = String(raw ?? '').trim();
-    if (label === '') continue;
-    const value = counting ? 1 : sizeOf(row[sizeAt]);
-    if (!Number.isFinite(value) || (value <= 0 && !signed)) continue;
-    const entry = byLabel.get(label);
-    if (entry) {
-      entry.value = addAmounts(entry.value, value);
-    } else if (byLabel.size < most) {
-      const cell = (at) => (at === -1 ? '' : String(row[at] ?? ''));
-      const made = {
-        label,
-        value,
-        emoji: emojiAt === -1 ? null : normaliseEmoji(cell(emojiAt)),
-        colour: colourAt === -1 ? null : normaliseColourInput(cell(colourAt)),
-        material: materialAt === -1 ? null : materialFile(cell(materialAt)),
-      };
-      if (typeof raw === 'boolean') made.ticked = raw;
-      byLabel.set(label, made);
-    }
-  }
-
-  const result = [...byLabel.values()];
+  const result = chartRows(table, {
+    labels,
+    sizes,
+    signed,
+    most,
+    extras: {
+      emoji: [linked(emoji), normaliseEmoji],
+      colour: [linked(colours), normaliseColourInput],
+      material: [linked(material), materialFile],
+    },
+  });
   const palette = paletteColours(result.length);
-  const usePalette = colours === PIE_DEFAULT_COLOURS || colourAt !== -1;
+  const usePalette =
+    colours === PIE_DEFAULT_COLOURS || tableColumnIndex(table, linked(colours)) !== -1;
   return result.map((row, i) => ({
     ...row,
     colour: row.colour ?? (usePalette ? palette[i] : null),

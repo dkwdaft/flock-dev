@@ -1,4 +1,5 @@
-import { addAmounts, columnIndex, PIE_COUNT_ROWS, PIE_PALETTE, sizeOf } from './piegeometry.js';
+import { chartRows } from './chartrows.js';
+import { PIE_COUNT_ROWS, PIE_PALETTE } from './piegeometry.js';
 import { PICTOGRAM_NONE, ROW_STEP } from './pictogramgeometry.js';
 import { scaleMarks, unitsPer } from './bargeometry.js';
 import { MAX_LINE_POINTS } from './linegeometry.js';
@@ -22,33 +23,8 @@ export function lineChartColumnDefaults(specs) {
 }
 
 export function lineChartRows(table, { labels, sizes } = {}) {
-  const columns = Array.isArray(table?.columns) ? table.columns.map(String) : [];
-  const rows = Array.isArray(table?.rows) ? table.rows : [];
-  const unlabelled = labels === PICTOGRAM_NONE;
-  const labelAt = unlabelled ? -1 : columnIndex(columns, labels);
-  if (!unlabelled && labelAt === -1) return [];
-  const counting = sizes === PIE_COUNT_ROWS;
-  const sizeAt = counting ? -1 : columnIndex(columns, sizes);
-  if (!counting && sizeAt === -1) return [];
-
-  const byLabel = new Map();
-  for (const [index, row] of rows.entries()) {
-    if (!Array.isArray(row)) continue;
-    const raw = unlabelled ? index + 1 : row[labelAt];
-    const label = String(raw ?? '').trim();
-    if (label === '') continue;
-    const value = counting ? 1 : sizeOf(row[sizeAt]);
-    if (!Number.isFinite(value)) continue;
-    const entry = byLabel.get(label);
-    if (entry) {
-      entry.value = addAmounts(entry.value, value);
-    } else if (byLabel.size < MAX_LINE_POINTS) {
-      const made = { label, value };
-      if (typeof raw === 'boolean') made.ticked = raw;
-      byLabel.set(label, made);
-    }
-  }
-  return [...byLabel.values()];
+  const rowNumbers = labels === PICTOGRAM_NONE;
+  return chartRows(table, { labels, sizes, rowNumbers, signed: true, most: MAX_LINE_POINTS });
 }
 
 export function lineChartLayout(

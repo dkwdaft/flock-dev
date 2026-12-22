@@ -1,6 +1,7 @@
 import { normaliseColourInput } from '../blocks/colourvalidation.js';
+import { chartRows, PIE_COUNT_ROWS } from './chartrows.js';
 
-export const PIE_COUNT_ROWS = '__count_rows__';
+export { PIE_COUNT_ROWS };
 export const PIE_DEFAULT_COLOURS = '__default__';
 export const PIE_PALETTE = [
   '#ef476f',
@@ -28,22 +29,6 @@ export function pieColumnDefaults(specs) {
     COLOURS: PIE_DEFAULT_COLOURS,
   };
 }
-
-export function columnIndex(columns, name) {
-  if (typeof name !== 'string' || name === '') return -1;
-  const exact = columns.indexOf(name);
-  if (exact !== -1) return exact;
-  const lower = name.toLowerCase();
-  return columns.findIndex((c) => String(c).toLowerCase() === lower);
-}
-
-export function sizeOf(value) {
-  if (typeof value === 'number') return value;
-  if (typeof value !== 'string' || value.trim() === '') return NaN;
-  return Number(value);
-}
-
-export const addAmounts = (a, b) => Math.max(-Number.MAX_VALUE, Math.min(Number.MAX_VALUE, a + b));
 
 export function paletteColours(count) {
   const colours = Array.from({ length: count }, (_, i) => PIE_PALETTE[i % PIE_PALETTE.length]);
@@ -75,35 +60,13 @@ export function pieSlices(
   table,
   { labels, sizes, colours = PIE_DEFAULT_COLOURS, other = 'Other' } = {}
 ) {
-  const columns = Array.isArray(table?.columns) ? table.columns.map(String) : [];
-  const rows = Array.isArray(table?.rows) ? table.rows : [];
-  const labelAt = columnIndex(columns, labels);
-  if (labelAt === -1) return [];
-  const counting = sizes === PIE_COUNT_ROWS;
-  const sizeAt = counting ? -1 : columnIndex(columns, sizes);
-  if (!counting && sizeAt === -1) return [];
-  const colourAt = colours === PIE_DEFAULT_COLOURS ? -1 : columnIndex(columns, colours);
-
-  const byLabel = new Map();
-  for (const row of rows) {
-    if (!Array.isArray(row)) continue;
-    const raw = row[labelAt];
-    const label = String(raw ?? '').trim();
-    if (label === '') continue;
-    const value = counting ? 1 : sizeOf(row[sizeAt]);
-    if (!Number.isFinite(value) || value <= 0) continue;
-    const slice = byLabel.get(label);
-    if (slice) {
-      slice.value += value;
-    } else {
-      const colour = colourAt === -1 ? null : normaliseColourInput(String(row[colourAt] ?? ''));
-      const entry = { label, value, colour };
-      if (typeof raw === 'boolean') entry.ticked = raw;
-      byLabel.set(label, entry);
-    }
-  }
-
-  const slices = groupSmallest([...byLabel.values()], other);
+  const colourColumn = colours === PIE_DEFAULT_COLOURS ? null : colours;
+  const rows = chartRows(table, {
+    labels,
+    sizes,
+    extras: { colour: [colourColumn, normaliseColourInput] },
+  });
+  const slices = groupSmallest(rows, other);
   const total = slices.reduce((sum, slice) => sum + slice.value, 0);
   const fallback = paletteColours(slices.length);
   let start = 0;
