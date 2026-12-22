@@ -263,7 +263,7 @@ function build(pie) {
     other: translate('pie_other'),
   });
   const key = chartKey(pie, [
-    slices.map((slice) => [slice.label, slice.value, slice.colour, slice.other]),
+    slices.map((slice) => [slice.label, slice.value, slice.colour, slice.other, slice.ticked]),
     pie.radius,
     pie.thickness,
   ]);
@@ -579,7 +579,7 @@ function buildPictogram(pic) {
   });
   const rows = found.length ? found : [emptyRow()];
   const key = chartKey(pic, [
-    rows.map((row) => [row.label, row.value, row.emoji, row.colour, row.material]),
+    rows.map((row) => [row.label, row.value, row.emoji, row.colour, row.material, row.ticked]),
     pic.shape,
     pic.arrangement,
     pic.each,

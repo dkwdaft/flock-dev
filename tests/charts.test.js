@@ -160,6 +160,16 @@ export function runChartsTests(flock) {
       expect(twin(mesh).textContent).to.not.include('Other');
     });
 
+    it('renames its slices when text labels become checkboxes', async function () {
+      flock.createTable('Done', ['Done', 'Count'], [['true', 2]]);
+      const mesh = pie({ table: 'Done', labels: 'Done' });
+      const name = () => twin(mesh).querySelector('tbody td').textContent;
+      expect(name()).to.equal('true');
+      flock.createTable('Done', ['Done', 'Count'], [[true, 2]], { Done: { type: 'checkbox' } });
+      await settle();
+      expect(name()).to.equal('ticked');
+    });
+
     it('repaints when an ordinary Other slice becomes the grouped one', async function () {
       flock.createTable('Pets', ['Pet', 'Count', 'Colour'], [], { Colour: { type: 'color' } });
       for (let n = 1; n <= 7; n++) flock.addTableRow('Pets', [`Pet${n}`, 10, '#0000ff']);
@@ -938,6 +948,15 @@ export function runChartsTests(flock) {
       await settle();
       expect(width(mesh)).to.be.closeTo(outline, 1e-6);
       expect(mesh.physics.shape).to.not.equal(before);
+    });
+
+    it('renames its rows when text labels become checkboxes', async function () {
+      flock.createTable('Done', ['Done', 'Count'], [['true', 2]]);
+      const mesh = pictogram({ table: 'Done', labels: 'Done', sizes: 'Count' });
+      expect(twinRows(mesh)[0][0]).to.equal('true');
+      flock.createTable('Done', ['Done', 'Count'], [[true, 2]], { Done: { type: 'checkbox' } });
+      await settle();
+      expect(twinRows(mesh)[0][0]).to.equal('ticked');
     });
 
     it('numbers small icon amounts exactly', function () {
