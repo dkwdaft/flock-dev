@@ -118,7 +118,7 @@ export function runLineChartGeometryTests() {
         [-1.8, -2, -1.8, 3],
         [-1.8, 0, 1.8, 0],
       ]);
-      expect(axes.value).to.include({ side: 'above', align: 'start', y: 3 });
+      expect(axes.value).to.include({ side: 'above', align: 'end', clear: true, y: 3 });
       expect(axes.category).to.include({ side: 'below', flat: true, clear: true, y: -2 });
       expect(axes.category.x).to.be.closeTo(0, 1e-9);
     });

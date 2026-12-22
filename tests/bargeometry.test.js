@@ -144,7 +144,7 @@ export function runBarGeometryTests() {
         [-1.15, 0, -1.15, 8],
         [-1.15, 0, 1.15, 0],
       ]);
-      expect(axes.value).to.include({ side: 'above', align: 'start', y: 8 });
+      expect(axes.value).to.include({ side: 'above', align: 'end', clear: true, y: 8 });
       expect(axes.value.x).to.be.closeTo(-1.15, 1e-9);
       expect(axes.category).to.include({ side: 'below', flat: true, clear: true, x: 0, y: 0 });
     });

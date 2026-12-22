@@ -1,6 +1,6 @@
 export const AXIS_THICKNESS = 0.04;
 export const AXIS_COLOUR = '#333333';
-export const AXIS_TITLES = ['BOTH', 'NAME', 'UNIT'];
+export const AXIS_TITLES = ['BOTH', 'NAME', 'UNIT', 'CUSTOM', 'NONE'];
 
 const EPSILON = 1e-9;
 

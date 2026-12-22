@@ -427,7 +427,7 @@ function sizeRowLabels(pic) {
     const width = (label.layout.bubbleWidth * unit) / across;
     const height = (label.layout.bubbleHeight * unit) / across;
     const tilted = place.side === 'below' && !place.flat;
-    const shift = { start: width / 2, end: -width / 2 }[place.align] ?? 0;
+    const shift = { start: width / 2, end: -width / 2 - gap }[place.align] ?? 0;
     const x = place.x + shift;
     label.plane.rotation.z = tilted ? LABEL_TILT : 0;
     if (tilted) {
@@ -446,6 +446,7 @@ function sizeRowLabels(pic) {
       label.anchor.position.set(x, y, front);
     } else {
       const side = place.side === 'right' ? 1 : -1;
+      if (!place.title) raised = Math.max(raised, place.y + height / 2);
       label.anchor.position.set(place.x + side * (gap + width / 2), place.y, front);
     }
     fitLabel(label, {
@@ -631,9 +632,9 @@ function drawAxes(chart, axes, z) {
   vertexData.applyToMesh(axisMesh(chart), true);
 }
 
-function columnUnit(chart) {
+function columnUnit(chart, column) {
   const table = pieData(chart);
-  const spec = table.specs?.[columnIndex(table.columns.map(String), chart.sizes)];
+  const spec = table.specs?.[columnIndex(table.columns.map(String), column)];
   if (spec?.type === 'money') {
     return new Intl.NumberFormat(undefined, {
       style: 'currency',
@@ -647,11 +648,30 @@ function columnUnit(chart) {
   return spec.format === 'percent' ? '%' : (spec.unit ?? '');
 }
 
-function valueTitle(chart) {
-  const name = columnHeading(chart);
-  const unit = chart.sizes === PIE_COUNT_ROWS ? '' : columnUnit(chart);
-  if (!unit || chart.axisTitle === 'NAME') return name;
-  return chart.axisTitle === 'UNIT' ? unit : `${name} (${unit})`;
+function axisText(mode, custom, name, unit) {
+  if (mode === 'NONE') return '';
+  if (mode === 'CUSTOM' && custom) return custom;
+  if (!unit || mode === 'NAME') return name;
+  return mode === 'UNIT' ? unit : `${name} (${unit})`;
+}
+
+function axisTexts(chart) {
+  const counting = chart.sizes === PIE_COUNT_ROWS;
+  const unlabelled = chart.labelColumn === PICTOGRAM_NONE;
+  return {
+    value: axisText(
+      chart.amountTitle,
+      chart.amountTitleText,
+      columnHeading(chart),
+      counting ? '' : columnUnit(chart, chart.sizes)
+    ),
+    category: axisText(
+      chart.labelsTitle,
+      chart.labelsTitleText,
+      unlabelled ? '' : chart.labelColumn,
+      unlabelled ? '' : columnUnit(chart, chart.labelColumn)
+    ),
+  };
 }
 
 const axisTitle = (value) => {
@@ -659,17 +679,21 @@ const axisTitle = (value) => {
   return AXIS_TITLES.includes(upper) ? upper : 'BOTH';
 };
 
+function readAxisOptions(chart, options) {
+  if ('axes' in options) chart.axes = options.axes !== false;
+  for (const name of ['labelsTitle', 'amountTitle']) {
+    if (name in options) chart[name] = axisTitle(options[name]);
+    const text = `${name}Text`;
+    if (text in options) chart[text] = String(options[text] ?? '').trim();
+  }
+}
+
 function axisTitles(chart, axes) {
   if (!axes) return [];
-  const titles = [
-    addPictogramLabel(chart, 'valueTitle', shortLabel(valueTitle(chart)), axes.value),
-  ];
-  if (chart.labelColumn !== PICTOGRAM_NONE) {
-    titles.push(
-      addPictogramLabel(chart, 'categoryTitle', shortLabel(chart.labelColumn), axes.category)
-    );
-  }
-  return titles;
+  const texts = axisTexts(chart);
+  return ['value', 'category']
+    .filter((axis) => texts[axis])
+    .map((axis) => addPictogramLabel(chart, `${axis}Title`, shortLabel(texts[axis]), axes[axis]));
 }
 
 const barArrangement = (layout) => {
@@ -694,7 +718,7 @@ function buildBarChart(bar) {
     bar.size,
     bar.numbers,
     bar.axes,
-    bar.axes && valueTitle(bar),
+    bar.axes && axisTexts(bar),
     bar.override,
   ]);
   if (key === bar.builtKey) return;
@@ -763,8 +787,7 @@ function readBarChartOptions(bar, options) {
   if ('scale' in options) bar.scale = copyScale(options.scale);
   if ('size' in options) bar.size = size(options.size, BAR_SIZE);
   if ('numbers' in options) bar.numbers = options.numbers !== false;
-  if ('axes' in options) bar.axes = options.axes !== false;
-  if ('titles' in options) bar.axisTitle = axisTitle(options.titles);
+  readAxisOptions(bar, options);
 }
 
 function keepChartBounds(chart) {
@@ -801,7 +824,7 @@ function buildLineChart(chart) {
     chart.size,
     chart.numbers,
     chart.axes,
-    chart.axes && valueTitle(chart),
+    chart.axes && axisTexts(chart),
   ]);
   if (key === chart.builtKey) return;
   chart.builtKey = key;
@@ -849,8 +872,7 @@ function readLineChartOptions(chart, options) {
     chart.front = -LINE_CHART_WIDTH * chart.size;
   }
   if ('numbers' in options) chart.numbers = options.numbers !== false;
-  if ('axes' in options) chart.axes = options.axes !== false;
-  if ('titles' in options) chart.axisTitle = axisTitle(options.titles);
+  readAxisOptions(chart, options);
 }
 
 function readPieOptions(pie, options) {
@@ -1017,7 +1039,10 @@ export const flockCharts = {
       scale = null,
       numbers = true,
       axes = true,
-      titles = 'BOTH',
+      labelsTitle = 'BOTH',
+      labelsTitleText = '',
+      amountTitle = 'BOTH',
+      amountTitleText = '',
       size: chartSize = LINE_CHART_SIZE,
       ...placing
     } = {}
@@ -1037,7 +1062,10 @@ export const flockCharts = {
           scale,
           numbers,
           axes,
-          titles,
+          labelsTitle,
+          labelsTitleText,
+          amountTitle,
+          amountTitleText,
           size: chartSize,
         }),
       prepare: keepChartBounds,
@@ -1058,7 +1086,10 @@ export const flockCharts = {
       scale = null,
       numbers = true,
       axes = true,
-      titles = 'BOTH',
+      labelsTitle = 'BOTH',
+      labelsTitleText = '',
+      amountTitle = 'BOTH',
+      amountTitleText = '',
       size: barSize = BAR_SIZE,
       ...placing
     } = {}
@@ -1086,7 +1117,10 @@ export const flockCharts = {
           scale,
           numbers,
           axes,
-          titles,
+          labelsTitle,
+          labelsTitleText,
+          amountTitle,
+          amountTitleText,
           size: barSize,
         }),
       build: buildBarChart,

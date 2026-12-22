@@ -103,7 +103,7 @@ export function lineChartLayout(
           [start, bottom, start, top],
           [start, 0, start + width, 0],
         ]),
-        value: { x: start, y: top, side: 'above', align: 'start', room, title: true },
+        value: { x: start, y: top, side: 'above', align: 'end', clear: true, room, title: true },
         category: {
           x: start + width / 2,
           y: low / per,

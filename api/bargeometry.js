@@ -125,7 +125,7 @@ function barAxes({ stack, start, width, top, end, size }) {
         [start, 0, start, end],
         [start, 0, start + width, 0],
       ]),
-      value: { x: start, y: end, side: 'above', align: 'start', room, title: true },
+      value: { x: start, y: end, side: 'above', align: 'end', clear: true, room, title: true },
       category: {
         x: start + width / 2,
         y: 0,

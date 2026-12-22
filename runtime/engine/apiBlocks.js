@@ -1239,6 +1239,13 @@ export function registerApiExecutors(map) {
       opt.tuple('position'),
     ])(block, c)
   );
+  const axisTitle = (block, option, name) => {
+    const mode = block.getFieldValue(name) ?? 'BOTH';
+    return [
+      opt.constant(option, mode),
+      ...(mode === 'CUSTOM' ? [opt.input(`${option}Text`, `${name}_TEXT`, '')] : []),
+    ];
+  };
   define('create_bar_chart', (block, c) =>
     createMesh('createBarChart', [
       opt.node('table', node.sync(c.variable(block.getFieldValue('TABLE')).get)),
@@ -1250,7 +1257,8 @@ export function registerApiExecutors(map) {
       ...(block.getFieldValue('SCALE_MODE') === 'UNIT' ? [opt.input('scale', 'SCALE', 1)] : []),
       opt.constant('numbers', block.getFieldValue('NUMBERS') !== 'FALSE'),
       opt.constant('axes', block.getFieldValue('AXES') !== 'FALSE'),
-      opt.constant('titles', block.getFieldValue('AXIS_TITLES') ?? 'BOTH'),
+      ...axisTitle(block, 'labelsTitle', 'LABELS_TITLE'),
+      ...axisTitle(block, 'amountTitle', 'AMOUNT_TITLE'),
       opt.input('size', 'SIZE', BAR_SIZE),
       opt.tuple('position'),
     ])(block, c)
@@ -1264,7 +1272,8 @@ export function registerApiExecutors(map) {
       ...(block.getFieldValue('SCALE_MODE') === 'UNIT' ? [opt.input('scale', 'SCALE', 1)] : []),
       opt.constant('numbers', block.getFieldValue('NUMBERS') !== 'FALSE'),
       opt.constant('axes', block.getFieldValue('AXES') !== 'FALSE'),
-      opt.constant('titles', block.getFieldValue('AXIS_TITLES') ?? 'BOTH'),
+      ...axisTitle(block, 'labelsTitle', 'LABELS_TITLE'),
+      ...axisTitle(block, 'amountTitle', 'AMOUNT_TITLE'),
       opt.input('size', 'SIZE', LINE_CHART_SIZE),
       opt.tuple('position'),
     ])(block, c)

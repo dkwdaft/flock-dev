@@ -493,6 +493,75 @@ function handleChartEvent(block, event) {
   handleBlockChange(block, event, prefix);
 }
 
+const axisTitleArgs = (name) => [
+  {
+    type: 'field_dropdown',
+    name,
+    options: AXIS_TITLES.map((value) => [getOption(`chart_titles_${value}`), value]),
+  },
+  { type: 'input_dummy', name: `${name}_ROW` },
+  { type: 'input_value', name: `${name}_TEXT`, check: ['String', 'Number'] },
+];
+
+const isTicked = (value) => value !== 'FALSE' && value !== false;
+
+function initAxisChart(block) {
+  const refresh = () => {
+    if (block.rendered) block.queueRender();
+  };
+  block.getInput('SCALE').connection.setShadowState({ type: 'math_number', fields: { NUM: 1 } });
+  const showScale = (mode) => {
+    block.getInput('SCALE').setVisible(mode === 'UNIT');
+    refresh();
+    return mode;
+  };
+  block.getField('SCALE_MODE').setValidator(showScale);
+  showScale(block.getFieldValue('SCALE_MODE'));
+
+  const titles = ['LABELS_TITLE', 'AMOUNT_TITLE'];
+  const showTitles = (changed = {}) => {
+    const valueOf = (name) => changed[name] ?? block.getFieldValue(name);
+    const shown = isTicked(valueOf('AXES'));
+    block.getInput('TITLES_ROW').setVisible(shown);
+    for (const name of titles) {
+      block.getInput(`${name}_ROW`).setVisible(shown);
+      block.getInput(`${name}_TEXT`).setVisible(shown && valueOf(name) === 'CUSTOM');
+    }
+    refresh();
+  };
+  for (const name of titles) {
+    block
+      .getInput(`${name}_TEXT`)
+      .connection.setShadowState({ type: 'text', fields: { TEXT: '' } });
+  }
+  for (const name of ['AXES', ...titles]) {
+    block.getField(name).setValidator((value) => {
+      showTitles({ [name]: value });
+      return value;
+    });
+  }
+  showTitles();
+
+  const headings = titles.map((name) => block.getInput(`${name}_ROW`).fieldRow[0]);
+  const [xText, yText] = headings.map((heading) => heading.getValue());
+  const nameAxes = (layout) => {
+    const texts = layout === 'ROW' ? [yText, xText] : [xText, yText];
+    Blockly.Events.disable();
+    try {
+      headings.forEach((heading, i) => heading.setValue(texts[i]));
+    } finally {
+      Blockly.Events.enable();
+    }
+    return layout;
+  };
+  block.getField('LAYOUT')?.setValidator(nameAxes);
+  nameAxes(block.getFieldValue('LAYOUT'));
+
+  registerBlockHandler(block, (changeEvent) => handleChartEvent(block, changeEvent));
+  addDoMutatorWithToggleBehavior(block);
+  addInitialTransformRows(block);
+}
+
 const COLUMN_WARNING = 'table-column';
 const COLUMN_BLOCKS = [
   'table_get_value',
@@ -1068,11 +1137,10 @@ export function defineTableBlocks() {
         { type: 'input_value', name: 'SCALE', check: 'Number' },
         { type: 'field_checkbox', name: 'NUMBERS', checked: true },
         { type: 'field_checkbox', name: 'AXES', checked: true },
-        {
-          type: 'field_dropdown',
-          name: 'AXIS_TITLES',
-          options: AXIS_TITLES.map((value) => [getOption(`chart_titles_${value}`), value]),
-        },
+        { type: 'input_dummy', name: 'AXES_ROW' },
+        { type: 'input_end_row', name: 'TITLES_ROW' },
+        ...axisTitleArgs('LABELS_TITLE'),
+        ...axisTitleArgs('AMOUNT_TITLE'),
         { type: 'input_value', name: 'SIZE', check: 'Number' },
         { type: 'input_value', name: 'X', check: 'Number' },
         { type: 'input_value', name: 'Y', check: 'Number' },
@@ -1083,24 +1151,7 @@ export function defineTableBlocks() {
       nextStatement: null,
     }),
     function () {
-      this.getInput('SCALE').connection.setShadowState({ type: 'math_number', fields: { NUM: 1 } });
-      const showScale = (mode) => {
-        this.getInput('SCALE').setVisible(mode === 'UNIT');
-        if (this.rendered) this.queueRender();
-        return mode;
-      };
-      this.getField('SCALE_MODE').setValidator(showScale);
-      showScale(this.getFieldValue('SCALE_MODE'));
-      const showTitles = (shown) => {
-        this.getField('AXIS_TITLES').setVisible(shown !== 'FALSE' && shown !== false);
-        if (this.rendered) this.queueRender();
-        return shown;
-      };
-      this.getField('AXES').setValidator(showTitles);
-      showTitles(this.getFieldValue('AXES'));
-      registerBlockHandler(this, (changeEvent) => handleChartEvent(this, changeEvent));
-      addDoMutatorWithToggleBehavior(this);
-      addInitialTransformRows(this);
+      initAxisChart(this);
     }
   );
 
@@ -1130,11 +1181,10 @@ export function defineTableBlocks() {
         { type: 'input_value', name: 'SCALE', check: 'Number' },
         { type: 'field_checkbox', name: 'NUMBERS', checked: true },
         { type: 'field_checkbox', name: 'AXES', checked: true },
-        {
-          type: 'field_dropdown',
-          name: 'AXIS_TITLES',
-          options: AXIS_TITLES.map((value) => [getOption(`chart_titles_${value}`), value]),
-        },
+        { type: 'input_dummy', name: 'AXES_ROW' },
+        { type: 'input_end_row', name: 'TITLES_ROW' },
+        ...axisTitleArgs('LABELS_TITLE'),
+        ...axisTitleArgs('AMOUNT_TITLE'),
         { type: 'input_value', name: 'SIZE', check: 'Number' },
         { type: 'input_value', name: 'X', check: 'Number' },
         { type: 'input_value', name: 'Y', check: 'Number' },
@@ -1145,24 +1195,7 @@ export function defineTableBlocks() {
       nextStatement: null,
     }),
     function () {
-      this.getInput('SCALE').connection.setShadowState({ type: 'math_number', fields: { NUM: 1 } });
-      const showScale = (mode) => {
-        this.getInput('SCALE').setVisible(mode === 'UNIT');
-        if (this.rendered) this.queueRender();
-        return mode;
-      };
-      this.getField('SCALE_MODE').setValidator(showScale);
-      showScale(this.getFieldValue('SCALE_MODE'));
-      const showTitles = (shown) => {
-        this.getField('AXIS_TITLES').setVisible(shown !== 'FALSE' && shown !== false);
-        if (this.rendered) this.queueRender();
-        return shown;
-      };
-      this.getField('AXES').setValidator(showTitles);
-      showTitles(this.getFieldValue('AXES'));
-      registerBlockHandler(this, (changeEvent) => handleChartEvent(this, changeEvent));
-      addDoMutatorWithToggleBehavior(this);
-      addInitialTransformRows(this);
+      initAxisChart(this);
     }
   );
 

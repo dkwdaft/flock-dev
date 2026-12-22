@@ -408,9 +408,9 @@ export default {
   create_pie_chart:
     'añadir gráfico circular %1 que muestra %2 etiquetas: %3 cantidad: %4 colores: %5 \nradio: %6 grosor: %7 %11 x: %8 y: %9 z: %10', // ai
   create_bar_chart:
-    'añadir gráfico de barras %1 que muestra %2 etiquetas: %3 cantidad: %4 colores: %5 material: %6 \ndisposición: %7 escala: %8 %9 %10 números: %11 ejes: %12 %13 \ntamaño: %14 %18 x: %15 y: %16 z: %17', // ai
+    'añadir gráfico de barras %1 que muestra %2 etiquetas: %3 cantidad: %4 colores: %5 material: %6 \ndisposición: %7 escala: %8 %9 %10 números: %11 ejes: %12 %13 %14 título x: %15 %16 %17 título y: %18 %19 %20 \ntamaño: %21 %25 x: %22 y: %23 z: %24', // ai
   create_line_chart:
-    'añadir gráfico de líneas %1 que muestra %2 etiquetas: %3 cantidad: %4 color: %5 \nescala: %6 %7 %8 números: %9 ejes: %10 %11 \ntamaño: %12 %16 x: %13 y: %14 z: %15', // ai
+    'añadir gráfico de líneas %1 que muestra %2 etiquetas: %3 cantidad: %4 color: %5 \nescala: %6 %7 %8 números: %9 ejes: %10 %11 %12 título x: %13 %14 %15 título y: %16 %17 %18 \ntamaño: %19 %23 x: %20 y: %21 z: %22', // ai
   table_add_row: 'añadir fila a %1 %2 %3 %4 %5', // ai
   table_add_row_end_option: 'al final', // ai
   table_add_row_at_option: 'en la fila', // ai
@@ -1143,6 +1143,8 @@ export default {
   chart_titles_BOTH_option: 'nombre y unidad', // ai
   chart_titles_NAME_option: 'nombre', // ai
   chart_titles_UNIT_option: 'unidad', // ai
+  chart_titles_CUSTOM_option: 'personalizado', // ai
+  chart_titles_NONE_option: 'ninguno', // ai
   LETTERS_option: 'letras', // ai
   ACTION_FORWARD_option: 'adelante', // human
   ACTION_BACKWARD_option: 'atrás', // human

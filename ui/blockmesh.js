@@ -106,10 +106,10 @@ const PIE_FIELDS = new Set(['TABLE', 'LABELS', 'SIZES', 'COLOURS']);
 const PIE_CHANGES = new Set([...PIE_FIELDS, 'RADIUS', 'THICKNESS']);
 const PICTOGRAM_FIELDS = new Set(['TABLE', 'LABELS', 'SIZES', 'SHAPE', 'LAYOUT', 'NUMBERS', 'EMOJI', 'COLOURS', 'MATERIAL']);
 const PICTOGRAM_CHANGES = new Set([...PICTOGRAM_FIELDS, 'EACH', 'SIZE']);
-const BAR_FIELDS = new Set(['TABLE', 'LABELS', 'SIZES', 'COLOURS', 'MATERIAL', 'LAYOUT', 'SCALE_MODE', 'NUMBERS', 'AXES', 'AXIS_TITLES']);
-const BAR_CHANGES = new Set([...BAR_FIELDS, 'SCALE', 'SIZE']);
-const LINE_CHART_FIELDS = new Set(['TABLE', 'LABELS', 'SIZES', 'SCALE_MODE', 'NUMBERS', 'AXES', 'AXIS_TITLES']);
-const LINE_CHART_CHANGES = new Set([...LINE_CHART_FIELDS, 'COLOR', 'SCALE', 'SIZE']);
+const BAR_FIELDS = new Set(['TABLE', 'LABELS', 'SIZES', 'COLOURS', 'MATERIAL', 'LAYOUT', 'SCALE_MODE', 'NUMBERS', 'AXES', 'LABELS_TITLE', 'AMOUNT_TITLE']);
+const BAR_CHANGES = new Set([...BAR_FIELDS, 'SCALE', 'SIZE', 'LABELS_TITLE_TEXT', 'AMOUNT_TITLE_TEXT']);
+const LINE_CHART_FIELDS = new Set(['TABLE', 'LABELS', 'SIZES', 'SCALE_MODE', 'NUMBERS', 'AXES', 'LABELS_TITLE', 'AMOUNT_TITLE']);
+const LINE_CHART_CHANGES = new Set([...LINE_CHART_FIELDS, 'COLOR', 'SCALE', 'SIZE', 'LABELS_TITLE_TEXT', 'AMOUNT_TITLE_TEXT']);
 const BOARD_CHANGES = new Set(['TABLE', 'WIDTH', 'HEIGHT', 'ROWS', 'SIZE']);
 
 const LINE_CHANGES = new Set([
@@ -765,6 +765,22 @@ export function readPictogramFromBlock(block) {
   };
 }
 
+function readAxisTitles(block) {
+  const titles = {};
+  for (const [option, name] of [
+    ['labelsTitle', 'LABELS_TITLE'],
+    ['amountTitle', 'AMOUNT_TITLE'],
+  ]) {
+    titles[option] = block.getFieldValue(name);
+    const source = block.getInputTargetBlock(`${name}_TEXT`);
+    const text = `${option}Text`;
+    if (!source) titles[text] = '';
+    else if (source.type === 'text') titles[text] = source.getFieldValue('TEXT');
+    else if (source.type === 'math_number') titles[text] = source.getFieldValue('NUM');
+  }
+  return titles;
+}
+
 export function readBarChartFromBlock(block) {
   return {
     table: tableRefOf(block),
@@ -776,7 +792,7 @@ export function readBarChartFromBlock(block) {
     scale: block.getFieldValue('SCALE_MODE') === 'UNIT' ? readNumberInput(block, 'SCALE', 1) : null,
     numbers: block.getFieldValue('NUMBERS') !== 'FALSE',
     axes: block.getFieldValue('AXES') !== 'FALSE',
-    titles: block.getFieldValue('AXIS_TITLES'),
+    ...readAxisTitles(block),
     size: readNumberInput(block, 'SIZE', 1),
   };
 }
@@ -790,7 +806,7 @@ export function readLineChartFromBlock(block) {
     scale: block.getFieldValue('SCALE_MODE') === 'UNIT' ? readNumberInput(block, 'SCALE', 1) : null,
     numbers: block.getFieldValue('NUMBERS') !== 'FALSE',
     axes: block.getFieldValue('AXES') !== 'FALSE',
-    titles: block.getFieldValue('AXIS_TITLES'),
+    ...readAxisTitles(block),
     size: readNumberInput(block, 'SIZE', 1),
   };
 }

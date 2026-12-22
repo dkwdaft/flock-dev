@@ -1140,7 +1140,7 @@ export function runChartsTests(flock) {
       expect(valueTitle(bar({ table: 'Shop', labels: 'Item', sizes: 'Share' }))).to.equal(
         'Share (%)'
       );
-      expect(valueTitle(bar({ sizes: PIE_COUNT_ROWS, titles: 'UNIT' }))).to.equal('Count');
+      expect(valueTitle(bar({ sizes: PIE_COUNT_ROWS, amountTitle: 'UNIT' }))).to.equal('Count');
     });
 
     it('leaves the axes out when asked, and removes them with the chart', function () {
@@ -1180,7 +1180,7 @@ export function runChartsTests(flock) {
         project({ type: 'create_bar_chart', fields: { ...fields, SCALE_MODE: 'AUTO' }, inputs })
       );
       expect(auto).to.match(
-        /bar = createBarChart\("bar__[^"]+", \{ table: Votes, labels: "Pet", sizes: "Count", colours: "__default__", material: "__none__", layout: "ROW", numbers: false, axes: false, titles: "BOTH", size: 1\.5, position: \[1, 2, 3\]/
+        /bar = createBarChart\("bar__[^"]+", \{ table: Votes, labels: "Pet", sizes: "Count", colours: "__default__", material: "__none__", layout: "ROW", numbers: false, axes: false, labelsTitle: "BOTH", amountTitle: "BOTH", size: 1\.5, position: \[1, 2, 3\]/
       );
       const fixed = compileFlockProject(
         project({ type: 'create_bar_chart', fields: { ...fields, SCALE_MODE: 'UNIT' }, inputs })
@@ -1220,6 +1220,8 @@ export function runChartsTests(flock) {
         .map((child) => child.name.replace(/.*_/, ''));
     const valueTitle = (mesh) =>
       mesh.getChildMeshes(false).find((child) => /_valueTitle$/.test(child.name))?.metadata.text;
+    const categoryTitle = (mesh) =>
+      mesh.getChildMeshes(false).find((child) => /_categoryTitle$/.test(child.name))?.metadata.text;
     const chart = (options) => {
       const name = flock.createLineChart(`chart${made.length}`, {
         table: 'Weather',
@@ -1319,9 +1321,108 @@ export function runChartsTests(flock) {
         High: { type: 'number', unit: '°C' },
       });
       expect(valueTitle(chart({ table: 'Temps', sizes: 'High' }))).to.equal('High (°C)');
-      expect(valueTitle(chart({ table: 'Temps', sizes: 'High', titles: 'UNIT' }))).to.equal('°C');
-      expect(valueTitle(chart({ table: 'Temps', sizes: 'High', titles: 'NAME' }))).to.equal('High');
-      expect(valueTitle(chart({ titles: 'UNIT' }))).to.equal('Temp');
+      expect(valueTitle(chart({ table: 'Temps', sizes: 'High', amountTitle: 'UNIT' }))).to.equal(
+        '°C'
+      );
+      expect(valueTitle(chart({ table: 'Temps', sizes: 'High', amountTitle: 'NAME' }))).to.equal(
+        'High'
+      );
+      expect(valueTitle(chart({ amountTitle: 'UNIT' }))).to.equal('Temp');
+    });
+
+    it('keeps the value title left of the axis and above the numbers', function () {
+      const mesh = chart({ amountTitle: 'CUSTOM', amountTitleText: 'A much longer title' });
+      flock.scene.render();
+      const extent = (part) => {
+        const { x, y } = part.parent.position;
+        const half = part.scaling.y / 2;
+        return { right: x + part.scaling.x / 2, bottom: y - half, top: y + half };
+      };
+      const find = (ending) =>
+        mesh.getChildMeshes(false).find((part) => part.name.endsWith(ending));
+      const title = extent(find('_valueTitle'));
+      const numbers = parts(mesh, 'number').map(extent);
+      expect(title.right).to.be.below(mesh.metadata.line.points[0][0] - 0.5);
+      expect(title.bottom).to.be.above(Math.max(...numbers.map((number) => number.top)));
+    });
+
+    it('sets each axis title on its own', function () {
+      flock.createTable('Walks', ['Distance', 'Time'], [[2, 30]], {
+        Distance: { type: 'number', unit: 'km' },
+        Time: { type: 'number', unit: 'min' },
+      });
+      const walk = { table: 'Walks', labels: 'Distance', sizes: 'Time' };
+      const titled = (options) => {
+        const mesh = chart({ ...walk, ...options });
+        return [categoryTitle(mesh), valueTitle(mesh)];
+      };
+      expect(titled({})).to.deep.equal(['Distance (km)', 'Time (min)']);
+      expect(titled({ labelsTitle: 'NAME' })).to.deep.equal(['Distance', 'Time (min)']);
+      expect(titled({ labelsTitle: 'NONE', amountTitle: 'UNIT' })).to.deep.equal([
+        undefined,
+        'min',
+      ]);
+      expect(titled({ amountTitle: 'NONE' })).to.deep.equal(['Distance (km)', undefined]);
+      expect(titled({ amountTitle: 'CUSTOM', amountTitleText: 'How long' })).to.deep.equal([
+        'Distance (km)',
+        'How long',
+      ]);
+      expect(titled({ labelsTitle: 'CUSTOM', labelsTitleText: ' ' })[0]).to.equal('Distance (km)');
+      const custom = { labels: PICTOGRAM_NONE, labelsTitle: 'CUSTOM', labelsTitleText: 5 };
+      expect(titled(custom)[0]).to.equal('5');
+    });
+
+    it('shows the title inputs only for custom titles, and generates them', function () {
+      if (!Blockly.Blocks.create_line_chart) defineTableBlocks();
+      const workspace = new Blockly.Workspace();
+      try {
+        for (const type of ['create_line_chart', 'create_bar_chart']) {
+          const block = workspace.newBlock(type);
+          const shown = () =>
+            ['LABELS_TITLE_TEXT', 'AMOUNT_TITLE_TEXT'].map((name) =>
+              block.getInput(name).isVisible()
+            );
+          expect(shown()).to.deep.equal([false, false]);
+          block.setFieldValue('CUSTOM', 'AMOUNT_TITLE');
+          expect(shown()).to.deep.equal([false, true]);
+          block.setFieldValue('FALSE', 'AXES');
+          expect(shown()).to.deep.equal([false, false]);
+          expect(block.getField('LABELS_TITLE').isVisible()).to.equal(false);
+          block.setFieldValue('TRUE', 'AXES');
+          expect(shown()).to.deep.equal([false, true]);
+          block.setFieldValue('CUSTOM', 'LABELS_TITLE');
+          expect(shown()).to.deep.equal([true, true]);
+        }
+        const block = workspace.newBlock('create_bar_chart');
+        const headings = () =>
+          ['LABELS_TITLE', 'AMOUNT_TITLE'].map((name) =>
+            block.getInput(`${name}_ROW`).fieldRow[0].getText()
+          );
+        const [x, y] = headings();
+        expect(x).not.to.equal(y);
+        block.setFieldValue('ROW', 'LAYOUT');
+        expect(headings()).to.deep.equal([y, x]);
+        block.setFieldValue('STACK', 'LAYOUT');
+        expect(headings()).to.deep.equal([x, y]);
+      } finally {
+        workspace.dispose();
+      }
+      const code = compileFlockProject(
+        project({
+          type: 'create_line_chart',
+          fields: {
+            ID_VAR: { name: 'chart' },
+            TABLE: { name: 'Weather' },
+            LABELS: 'Month',
+            SIZES: 'Temp',
+            AMOUNT_TITLE: 'CUSTOM',
+          },
+          inputs: { AMOUNT_TITLE_TEXT: { block: { type: 'text', fields: { TEXT: 'Degrees' } } } },
+        })
+      );
+      expect(code).to.match(
+        /labelsTitle: "BOTH", amountTitle: "CUSTOM", amountTitleText: (["'])Degrees\1/
+      );
     });
 
     it('has no row title when labels are none, and no axes when asked', function () {
@@ -1367,7 +1468,7 @@ export function runChartsTests(flock) {
         project({ type: 'create_line_chart', fields: { ...fields, SCALE_MODE: 'AUTO' }, inputs })
       );
       expect(auto).to.match(
-        /chart = createLineChart\("chart__[^"]+", \{ table: Weather, labels: "Month", sizes: "Temp", color: "#ef476f", numbers: false, axes: false, titles: "BOTH", size: 1\.5, position: \[1, 2, 3\]/
+        /chart = createLineChart\("chart__[^"]+", \{ table: Weather, labels: "Month", sizes: "Temp", color: "#ef476f", numbers: false, axes: false, labelsTitle: "BOTH", amountTitle: "BOTH", size: 1\.5, position: \[1, 2, 3\]/
       );
       const fixed = compileFlockProject(
         project({ type: 'create_line_chart', fields: { ...fields, SCALE_MODE: 'UNIT' }, inputs })

@@ -107,6 +107,14 @@ export function registerTablesGenerators(javascriptGenerator) {
     ]);
   };
 
+  const axisTitle = (block, option, name) => {
+    const mode = block.getFieldValue(name) ?? 'BOTH';
+    return [
+      `${option}: ${JSON.stringify(mode)}`,
+      ...(mode === 'CUSTOM' ? [`${option}Text: ${value(block, `${name}_TEXT`, '""')}`] : []),
+    ];
+  };
+
   javascriptGenerator.forBlock['create_bar_chart'] = function (block) {
     const field = (name, fallback) => JSON.stringify(block.getFieldValue(name) ?? fallback);
     const fixed = block.getFieldValue('SCALE_MODE') === 'UNIT';
@@ -120,7 +128,8 @@ export function registerTablesGenerators(javascriptGenerator) {
       ...(fixed ? [`scale: ${value(block, 'SCALE', '1')}`] : []),
       `numbers: ${block.getFieldValue('NUMBERS') !== 'FALSE'}`,
       `axes: ${block.getFieldValue('AXES') !== 'FALSE'}`,
-      `titles: ${field('AXIS_TITLES', 'BOTH')}`,
+      ...axisTitle(block, 'labelsTitle', 'LABELS_TITLE'),
+      ...axisTitle(block, 'amountTitle', 'AMOUNT_TITLE'),
       `size: ${value(block, 'SIZE', String(BAR_SIZE))}`,
       `position: ${getPositionTuple(block)}`,
     ]);
@@ -137,7 +146,8 @@ export function registerTablesGenerators(javascriptGenerator) {
       ...(fixed ? [`scale: ${value(block, 'SCALE', '1')}`] : []),
       `numbers: ${block.getFieldValue('NUMBERS') !== 'FALSE'}`,
       `axes: ${block.getFieldValue('AXES') !== 'FALSE'}`,
-      `titles: ${field('AXIS_TITLES', 'BOTH')}`,
+      ...axisTitle(block, 'labelsTitle', 'LABELS_TITLE'),
+      ...axisTitle(block, 'amountTitle', 'AMOUNT_TITLE'),
       `size: ${value(block, 'SIZE', String(LINE_CHART_SIZE))}`,
       `position: ${getPositionTuple(block)}`,
     ]);
