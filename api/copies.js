@@ -5,7 +5,7 @@ import {
   observeTableRenames,
   observeTables,
 } from './tables.js';
-import { PIE_PALETTE } from './piegeometry.js';
+import { CHART_PALETTE } from './chartcolours.js';
 import { normaliseColourInput } from '../blocks/colourvalidation.js';
 import {
   createLabel,
@@ -110,7 +110,7 @@ const BIGGEST = 2;
 const LOWEST_NOTE = 48;
 const HIGHEST_NOTE = 72;
 const NOTE_BEATS = 0.5;
-const FALLBACK_COLOUR = PIE_PALETTE[1];
+const FALLBACK_COLOUR = CHART_PALETTE[1];
 const RESYNC_DELAY = 100;
 
 export function copyColumnDefaults(specs) {
@@ -211,7 +211,7 @@ function colourValues(cells, spec, base) {
   }
   return cells.map((value) => {
     const key = String(value ?? '');
-    return key === '' ? undefined : PIE_PALETTE[keys.indexOf(key) % PIE_PALETTE.length];
+    return key === '' ? undefined : CHART_PALETTE[keys.indexOf(key) % CHART_PALETTE.length];
   });
 }
 

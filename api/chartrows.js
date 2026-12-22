@@ -1,4 +1,16 @@
-export const PIE_COUNT_ROWS = '__count_rows__';
+export const COUNT_ROWS = '__count_rows__';
+export const NO_COLUMN = '__none__';
+
+export const columnOfType = (specs, ...types) =>
+  specs.find((spec) => types.includes(spec?.type))?.name;
+
+export function columnDefaults(specs) {
+  const untyped = specs.slice(1).find((spec) => !spec?.type)?.name;
+  return {
+    LABELS: specs.map((spec) => spec?.name).find((name) => typeof name === 'string'),
+    SIZES: columnOfType(specs, 'number', 'money') ?? untyped ?? COUNT_ROWS,
+  };
+}
 
 function columnIndex(columns, name) {
   if (typeof name !== 'string' || name === '') return -1;
@@ -29,7 +41,7 @@ export function chartRows(
   const columns = columnNames(table);
   const labelAt = rowNumbers ? -1 : columnIndex(columns, labels);
   if (!rowNumbers && labelAt === -1) return [];
-  const counting = sizes === PIE_COUNT_ROWS;
+  const counting = sizes === COUNT_ROWS;
   const sizeAt = counting ? -1 : columnIndex(columns, sizes);
   if (!counting && sizeAt === -1) return [];
   const readers = Object.entries(extras).map(([key, [column, read]]) => {

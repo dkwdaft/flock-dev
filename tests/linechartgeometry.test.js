@@ -1,6 +1,6 @@
 import { expect } from 'chai';
-import { PIE_COUNT_ROWS } from '../api/piegeometry.js';
-import { PICTOGRAM_NONE, ROW_STEP } from '../api/pictogramgeometry.js';
+import { COUNT_ROWS, NO_COLUMN } from '../api/chartrows.js';
+import { ROW_STEP } from '../api/pictogramgeometry.js';
 import { MAX_DATA_LENGTH } from '../config.js';
 import {
   lineChartColumnDefaults,
@@ -37,7 +37,7 @@ export function runLineChartGeometryTests() {
       ).to.deep.equal({ LABELS: 'Month', SIZES: 'Temp' });
       expect(lineChartColumnDefaults([{ name: 'Month', type: 'text' }])).to.deep.equal({
         LABELS: 'Month',
-        SIZES: PIE_COUNT_ROWS,
+        SIZES: COUNT_ROWS,
       });
     });
 
@@ -52,7 +52,7 @@ export function runLineChartGeometryTests() {
     });
 
     it('makes a point for every row when there are no labels', function () {
-      const found = lineChartRows(weather, { labels: PICTOGRAM_NONE, sizes: 'Temp' });
+      const found = lineChartRows(weather, { labels: NO_COLUMN, sizes: 'Temp' });
       expect(found.map((row) => [row.label, row.value])).to.deep.equal([
         ['1', -2],
         ['2', 3],
@@ -64,7 +64,7 @@ export function runLineChartGeometryTests() {
     });
 
     it('counts rows', function () {
-      const found = lineChartRows(weather, { labels: 'Month', sizes: PIE_COUNT_ROWS });
+      const found = lineChartRows(weather, { labels: 'Month', sizes: COUNT_ROWS });
       expect(found.map((row) => row.value)).to.deep.equal([2, 1, 1, 1, 1]);
     });
 

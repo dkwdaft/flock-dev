@@ -1,10 +1,10 @@
 import { expect } from 'chai';
-import { PIE_COUNT_ROWS, PIE_DEFAULT_COLOURS, PIE_PALETTE } from '../api/piegeometry.js';
+import { DEFAULT_COLOURS, CHART_PALETTE } from '../api/chartcolours.js';
+import { COUNT_ROWS, NO_COLUMN } from '../api/chartrows.js';
 import {
   iconCounts,
   iconValue,
   MAX_ROW_ICONS,
-  PICTOGRAM_NONE,
   pictogramColumnDefaults,
   pictogramGeometry,
   pictogramLayout,
@@ -39,16 +39,16 @@ export function runPictogramGeometryTests() {
         LABELS: 'Way',
         SIZES: 'Children',
         EMOJI: 'Icon',
-        COLOURS: PICTOGRAM_NONE,
-        MATERIAL: PICTOGRAM_NONE,
+        COLOURS: NO_COLUMN,
+        MATERIAL: NO_COLUMN,
       });
     });
 
     it('uses default colours and counts rows without an emoji or number column', function () {
       const defaults = pictogramColumnDefaults([{ name: 'Pet', type: 'text' }]);
-      expect(defaults.EMOJI).to.equal(PICTOGRAM_NONE);
-      expect(defaults.COLOURS).to.equal(PIE_DEFAULT_COLOURS);
-      expect(defaults.SIZES).to.equal(PIE_COUNT_ROWS);
+      expect(defaults.EMOJI).to.equal(NO_COLUMN);
+      expect(defaults.COLOURS).to.equal(DEFAULT_COLOURS);
+      expect(defaults.SIZES).to.equal(COUNT_ROWS);
     });
 
     it('adds repeated labels and keeps the first row look', function () {
@@ -69,18 +69,18 @@ export function runPictogramGeometryTests() {
       expect(rows[0].material).to.equal('wood.png');
       expect(rows[1].material).to.equal(null);
       expect(rows[2].emoji).to.equal(null);
-      expect(rows[2].colour).to.equal(PIE_PALETTE[2]);
+      expect(rows[2].colour).to.equal(CHART_PALETTE[2]);
     });
 
     it('leaves colour empty for none and uses the palette for default', function () {
       const none = pictogramRows(travel, {
         labels: 'Way',
         sizes: 'Children',
-        colours: PICTOGRAM_NONE,
+        colours: NO_COLUMN,
       });
       expect(none.every((row) => row.colour === null)).to.equal(true);
-      const palette = pictogramRows(travel, { labels: 'Way', sizes: PIE_COUNT_ROWS });
-      expect(palette.map((row) => row.colour)).to.deep.equal(PIE_PALETTE.slice(0, 4));
+      const palette = pictogramRows(travel, { labels: 'Way', sizes: COUNT_ROWS });
+      expect(palette.map((row) => row.colour)).to.deep.equal(CHART_PALETTE.slice(0, 4));
       expect(palette.map((row) => row.value)).to.deep.equal([2, 1, 1, 1]);
     });
 

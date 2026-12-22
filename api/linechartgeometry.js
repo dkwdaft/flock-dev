@@ -1,29 +1,21 @@
-import { chartRows } from './chartrows.js';
-import { PIE_COUNT_ROWS, PIE_PALETTE } from './piegeometry.js';
-import { PICTOGRAM_NONE, ROW_STEP } from './pictogramgeometry.js';
+import { CHART_PALETTE } from './chartcolours.js';
+import { chartRows, columnDefaults, NO_COLUMN } from './chartrows.js';
+import { ROW_STEP } from './pictogramgeometry.js';
 import { scaleMarks, unitsPer } from './bargeometry.js';
 import { MAX_LINE_POINTS } from './linegeometry.js';
 import { drawnLines } from './axisgeometry.js';
 
 export const LINE_CHART_SIZE = 1;
 export const LINE_CHART_WIDTH = 0.15;
-export const LINE_CHART_COLOUR = PIE_PALETTE[1];
+export const LINE_CHART_COLOUR = CHART_PALETTE[1];
 export const MAX_LINE_LABELS = 60;
 
 const LABEL_STEPS = [1, 2, 5, 10, 20, 50];
 
-export function lineChartColumnDefaults(specs) {
-  const names = specs.map((spec) => spec?.name).filter((name) => typeof name === 'string');
-  const numeric = specs.find((spec) => ['number', 'money'].includes(spec?.type))?.name;
-  const untyped = specs.slice(1).find((spec) => !spec?.type)?.name;
-  return {
-    LABELS: names[0],
-    SIZES: numeric ?? untyped ?? PIE_COUNT_ROWS,
-  };
-}
+export const lineChartColumnDefaults = columnDefaults;
 
 export function lineChartRows(table, { labels, sizes } = {}) {
-  const rowNumbers = labels === PICTOGRAM_NONE;
+  const rowNumbers = labels === NO_COLUMN;
   return chartRows(table, { labels, sizes, rowNumbers, signed: true, most: MAX_LINE_POINTS });
 }
 

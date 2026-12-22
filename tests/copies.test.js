@@ -14,7 +14,7 @@ import {
   MAX_COPIES,
   NO_LINK,
 } from '../api/copies.js';
-import { PIE_PALETTE } from '../api/piegeometry.js';
+import { CHART_PALETTE } from '../api/chartcolours.js';
 import { registerTable, tableKey } from '../api/tables.js';
 import { blockTable } from '../blocks/tableData.js';
 import { MAX_DATA_LENGTH } from '../config.js';
@@ -302,9 +302,9 @@ export function runCopiesTests(flock) {
           ''
         );
         expect(values.map((value) => value.colour)).to.deep.equal([
-          PIE_PALETTE[1],
-          PIE_PALETTE[0],
-          PIE_PALETTE[1],
+          CHART_PALETTE[1],
+          CHART_PALETTE[0],
+          CHART_PALETTE[1],
           undefined,
         ]);
       });

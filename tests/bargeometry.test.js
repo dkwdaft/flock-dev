@@ -1,6 +1,6 @@
 import { expect } from 'chai';
-import { PIE_COUNT_ROWS, PIE_DEFAULT_COLOURS, PIE_PALETTE } from '../api/piegeometry.js';
-import { PICTOGRAM_NONE } from '../api/pictogramgeometry.js';
+import { DEFAULT_COLOURS, CHART_PALETTE } from '../api/chartcolours.js';
+import { COUNT_ROWS, NO_COLUMN } from '../api/chartrows.js';
 import { MAX_DATA_LENGTH } from '../config.js';
 import {
   BAR_LENGTH,
@@ -47,13 +47,13 @@ export function runBarGeometryTests() {
         LABELS: 'Pet',
         SIZES: 'Votes',
         COLOURS: 'Shade',
-        MATERIAL: PICTOGRAM_NONE,
+        MATERIAL: NO_COLUMN,
       });
       expect(barColumnDefaults([{ name: 'Pet', type: 'text' }])).to.deep.equal({
         LABELS: 'Pet',
-        SIZES: PIE_COUNT_ROWS,
-        COLOURS: PIE_DEFAULT_COLOURS,
-        MATERIAL: PICTOGRAM_NONE,
+        SIZES: COUNT_ROWS,
+        COLOURS: DEFAULT_COLOURS,
+        MATERIAL: NO_COLUMN,
       });
     });
 
@@ -65,7 +65,7 @@ export function runBarGeometryTests() {
         ['Fish', 0],
         ['Bird', -2],
       ]);
-      expect(found.map((row) => row.colour)).to.deep.equal(PIE_PALETTE.slice(0, 4));
+      expect(found.map((row) => row.colour)).to.deep.equal(CHART_PALETTE.slice(0, 4));
       expect(found.every((row) => !('emoji' in row))).to.equal(true);
     });
 
@@ -89,7 +89,7 @@ export function runBarGeometryTests() {
     });
 
     it('counts rows and reads colours from a column', function () {
-      const found = barRows(votes, { labels: 'Pet', sizes: PIE_COUNT_ROWS, colours: 'Colour' });
+      const found = barRows(votes, { labels: 'Pet', sizes: COUNT_ROWS, colours: 'Colour' });
       expect(found.map((row) => [row.label, row.value, row.colour])).to.deep.equal([
         ['Cat', 2, '#ff0000'],
         ['Dog', 1, 'blue'],
@@ -100,7 +100,7 @@ export function runBarGeometryTests() {
     });
 
     it('leaves bars white when colours are set to none', function () {
-      const found = barRows(votes, { labels: 'Pet', sizes: 'Votes', colours: PICTOGRAM_NONE });
+      const found = barRows(votes, { labels: 'Pet', sizes: 'Votes', colours: NO_COLUMN });
       expect(found.every((row) => row.colour === null)).to.equal(true);
     });
 

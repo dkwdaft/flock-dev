@@ -1015,7 +1015,7 @@ export const flockMaterial = {
       return;
     }
 
-    if (flock._applyPieColours?.(mesh, normalizeColorInput(color))) return;
+    if (flock._applyChartColours?.(mesh, normalizeColorInput(color))) return;
     flock._recolourBoard?.(mesh, color);
 
     if (flock._applyTextLetterColors(mesh, color)) {
@@ -2290,7 +2290,7 @@ export const flockMaterial = {
     const applyColor = opts.applyColor ?? true;
     if (!applyColor || !rootMesh || !colorInput) return rootMesh;
     if (flock.isLine(rootMesh)) return rootMesh;
-    if (flock._applyPieColours?.(rootMesh, normalizeColorInput(colorInput))) return rootMesh;
+    if (flock._applyChartColours?.(rootMesh, normalizeColorInput(colorInput))) return rootMesh;
     if (flock._applyTextLetterColors(rootMesh, colorInput, opts)) return rootMesh;
     flock._claimLinked?.(rootMesh, 'colour');
 

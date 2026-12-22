@@ -11,3 +11,7 @@ export function followTable(view) {
     if (view.shownBeforeTable && !view.isShown()) view.setShown(true);
   }
 }
+
+export function chartData(chart) {
+  return liveTable(chart.table) ?? { columns: [], rows: [] };
+}

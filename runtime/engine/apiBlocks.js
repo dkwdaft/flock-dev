@@ -19,17 +19,10 @@ import { CUBE_FACES } from '../../api/freeformgeometry.js';
 import { lineBlockOptions } from '../../blocks/lineOptions.js';
 import { isScreenBoard, SCREEN_BOARD_DEFAULTS } from '../../blocks/boardPlacementOptions.js';
 import { addedColumnType, convertBlockCall } from '../../blocks/tableData.js';
-import {
-  PIE_COUNT_ROWS,
-  PIE_DEFAULT_COLOURS,
-  PIE_RADIUS,
-  PIE_THICKNESS,
-} from '../../api/piegeometry.js';
-import {
-  PICTOGRAM_EACH,
-  PICTOGRAM_NONE,
-  PICTOGRAM_SIZE,
-} from '../../api/pictogramgeometry.js';
+import { DEFAULT_COLOURS } from '../../api/chartcolours.js';
+import { COUNT_ROWS, NO_COLUMN } from '../../api/chartrows.js';
+import { PIE_RADIUS, PIE_THICKNESS } from '../../api/piegeometry.js';
+import { PICTOGRAM_EACH, PICTOGRAM_SIZE } from '../../api/pictogramgeometry.js';
 import { BAR_SIZE } from '../../api/bargeometry.js';
 import { LINE_CHART_COLOUR, LINE_CHART_SIZE } from '../../api/linechartgeometry.js';
 
@@ -1216,8 +1209,8 @@ export function registerApiExecutors(map) {
     createMesh('createPieChart', [
       opt.node('table', node.sync(c.variable(block.getFieldValue('TABLE')).get)),
       opt.constant('labels', block.getFieldValue('LABELS') ?? ''),
-      opt.constant('sizes', block.getFieldValue('SIZES') ?? PIE_COUNT_ROWS),
-      opt.constant('colours', block.getFieldValue('COLOURS') ?? PIE_DEFAULT_COLOURS),
+      opt.constant('sizes', block.getFieldValue('SIZES') ?? COUNT_ROWS),
+      opt.constant('colours', block.getFieldValue('COLOURS') ?? DEFAULT_COLOURS),
       opt.input('radius', 'RADIUS', PIE_RADIUS),
       opt.input('thickness', 'THICKNESS', PIE_THICKNESS),
       opt.tuple('position'),
@@ -1228,14 +1221,14 @@ export function registerApiExecutors(map) {
     createMesh('createPictogram', [
       opt.node('table', node.sync(c.variable(block.getFieldValue('TABLE')).get)),
       opt.constant('labels', block.getFieldValue('LABELS') ?? ''),
-      opt.constant('sizes', block.getFieldValue('SIZES') ?? PIE_COUNT_ROWS),
+      opt.constant('sizes', block.getFieldValue('SIZES') ?? COUNT_ROWS),
       opt.input('each', 'EACH', PICTOGRAM_EACH),
       opt.constant('shape', block.getFieldValue('SHAPE') ?? 'cube'),
       opt.constant('layout', block.getFieldValue('LAYOUT') ?? 'ROW'),
       opt.constant('numbers', block.getFieldValue('NUMBERS') !== 'FALSE'),
-      opt.constant('emoji', block.getFieldValue('EMOJI') ?? PICTOGRAM_NONE),
-      opt.constant('colours', block.getFieldValue('COLOURS') ?? PIE_DEFAULT_COLOURS),
-      opt.constant('material', block.getFieldValue('MATERIAL') ?? PICTOGRAM_NONE),
+      opt.constant('emoji', block.getFieldValue('EMOJI') ?? NO_COLUMN),
+      opt.constant('colours', block.getFieldValue('COLOURS') ?? DEFAULT_COLOURS),
+      opt.constant('material', block.getFieldValue('MATERIAL') ?? NO_COLUMN),
       opt.input('size', 'SIZE', PICTOGRAM_SIZE),
       opt.tuple('position'),
       opt.input('title', 'TITLE', ''),
@@ -1252,9 +1245,9 @@ export function registerApiExecutors(map) {
     createMesh('createBarChart', [
       opt.node('table', node.sync(c.variable(block.getFieldValue('TABLE')).get)),
       opt.constant('labels', block.getFieldValue('LABELS') ?? ''),
-      opt.constant('sizes', block.getFieldValue('SIZES') ?? PIE_COUNT_ROWS),
-      opt.constant('colours', block.getFieldValue('COLOURS') ?? PIE_DEFAULT_COLOURS),
-      opt.constant('material', block.getFieldValue('MATERIAL') ?? PICTOGRAM_NONE),
+      opt.constant('sizes', block.getFieldValue('SIZES') ?? COUNT_ROWS),
+      opt.constant('colours', block.getFieldValue('COLOURS') ?? DEFAULT_COLOURS),
+      opt.constant('material', block.getFieldValue('MATERIAL') ?? NO_COLUMN),
       opt.constant('layout', block.getFieldValue('LAYOUT') ?? 'STACK'),
       ...(block.getFieldValue('SCALE_MODE') === 'UNIT' ? [opt.input('scale', 'SCALE', 1)] : []),
       opt.constant('numbers', block.getFieldValue('NUMBERS') !== 'FALSE'),
@@ -1270,7 +1263,7 @@ export function registerApiExecutors(map) {
     createMesh('createLineChart', [
       opt.node('table', node.sync(c.variable(block.getFieldValue('TABLE')).get)),
       opt.constant('labels', block.getFieldValue('LABELS') ?? ''),
-      opt.constant('sizes', block.getFieldValue('SIZES') ?? PIE_COUNT_ROWS),
+      opt.constant('sizes', block.getFieldValue('SIZES') ?? COUNT_ROWS),
       opt.input('color', 'COLOR', LINE_CHART_COLOUR),
       ...(block.getFieldValue('SCALE_MODE') === 'UNIT' ? [opt.input('scale', 'SCALE', 1)] : []),
       opt.constant('numbers', block.getFieldValue('NUMBERS') !== 'FALSE'),

@@ -2,13 +2,8 @@ import { expect } from 'chai';
 import * as Blockly from 'blockly';
 import { compileFlockProject } from './utils/flockCompilerTestUtils.js';
 import { defineTableBlocks } from '../blocks/tables.js';
-import {
-  PIE_COUNT_ROWS,
-  PIE_DEFAULT_COLOURS,
-  PIE_EMPTY_COLOUR,
-  PIE_PALETTE,
-} from '../api/piegeometry.js';
-import { PICTOGRAM_NONE } from '../api/pictogramgeometry.js';
+import { DEFAULT_COLOURS, EMPTY_COLOUR, CHART_PALETTE } from '../api/chartcolours.js';
+import { COUNT_ROWS, NO_COLUMN } from '../api/chartrows.js';
 import { clusterParts, createLabel, disposeLabel } from '../api/dataLabels.js';
 import {
   blockTable,
@@ -81,7 +76,7 @@ export function runChartsTests(flock) {
       const mesh = pie();
       expect(flock.isPieChart(mesh)).to.equal(true);
       expect(labels(mesh)).to.have.length(2);
-      expect(firstColour(mesh)).to.deep.equal(rgb(PIE_PALETTE[0]));
+      expect(firstColour(mesh)).to.deep.equal(rgb(CHART_PALETTE[0]));
     });
 
     it('stands on its base at the given position', function () {
@@ -154,7 +149,7 @@ export function runChartsTests(flock) {
       expect(cells.map((cell) => cell.textContent)).to.deep.equal(['Other', '3', '7%']);
       flock.changeColorMesh(mesh, ['#ff0000', '#00ff00']);
       expect(firstColour(mesh)).to.deep.equal([255, 0, 0]);
-      expect(last()).to.deep.equal(rgb(PIE_EMPTY_COLOUR));
+      expect(last()).to.deep.equal(rgb(EMPTY_COLOUR));
       flock.deleteTableRow('Pets', 9);
       await settle();
       expect(twin(mesh).textContent).to.not.include('Other');
@@ -173,8 +168,8 @@ export function runChartsTests(flock) {
     it('repaints when an ordinary Other slice becomes the grouped one', async function () {
       flock.createTable('Pets', ['Pet', 'Count', 'Colour'], [], { Colour: { type: 'color' } });
       for (let n = 1; n <= 7; n++) flock.addTableRow('Pets', [`Pet${n}`, 10, '#0000ff']);
-      flock.addTableRow('Pets', ['Other', 1, PIE_EMPTY_COLOUR]);
-      flock.addTableRow('Pets', ['Other', 2, PIE_EMPTY_COLOUR]);
+      flock.addTableRow('Pets', ['Other', 1, EMPTY_COLOUR]);
+      flock.addTableRow('Pets', ['Other', 2, EMPTY_COLOUR]);
       const mesh = pie({ table: 'Pets', colours: 'Colour' });
       const last = () => {
         const data = mesh.getVerticesData(flock.BABYLON.VertexBuffer.ColorKind);
@@ -184,7 +179,7 @@ export function runChartsTests(flock) {
       expect(last()).to.deep.equal([0, 255, 0]);
       flock.setTableValue('Pets', 9, 'Pet', 'X');
       await settle();
-      expect(last()).to.deep.equal(rgb(PIE_EMPTY_COLOUR));
+      expect(last()).to.deep.equal(rgb(EMPTY_COLOUR));
     });
 
     it('rounds added-up amounts in the screen reader table', function () {
@@ -206,7 +201,7 @@ export function runChartsTests(flock) {
         ],
         { Done: { type: 'checkbox' } }
       );
-      const mesh = pie({ labels: 'Done', sizes: PIE_COUNT_ROWS });
+      const mesh = pie({ labels: 'Done', sizes: COUNT_ROWS });
       const rows = [...twin(mesh).querySelectorAll('tbody tr')].map((row) =>
         [...row.querySelectorAll('td')].map((cell) => cell.textContent)
       );
@@ -218,7 +213,7 @@ export function runChartsTests(flock) {
     });
 
     it('follows the table when rows change', async function () {
-      const mesh = pie({ sizes: PIE_COUNT_ROWS });
+      const mesh = pie({ sizes: COUNT_ROWS });
       flock.addTableRow('Votes', ['Fish', 2, '#00ff00']);
       await settle();
       expect(labels(mesh)).to.have.length(3);
@@ -833,7 +828,7 @@ export function runChartsTests(flock) {
               ID_VAR: { name: 'pie' },
               TABLE: { name: 'Votes' },
               LABELS: 'Pet',
-              SIZES: PIE_COUNT_ROWS,
+              SIZES: COUNT_ROWS,
               COLOURS: 'Colour',
             },
             inputs: {
@@ -884,7 +879,7 @@ export function runChartsTests(flock) {
         labels: 'Way',
         sizes: 'Children',
         emoji: 'Icon',
-        colours: PICTOGRAM_NONE,
+        colours: NO_COLUMN,
         ...options,
       });
       const mesh = flock.scene.getMeshByName(name);
@@ -1027,12 +1022,12 @@ export function runChartsTests(flock) {
 
     it('paints cubes or discs from colours with no emoji', function () {
       for (const shape of ['cube', 'disc']) {
-        const mesh = pictogram({ emoji: PICTOGRAM_NONE, colours: PIE_DEFAULT_COLOURS, shape });
+        const mesh = pictogram({ emoji: NO_COLUMN, colours: DEFAULT_COLOURS, shape });
         expect(emojiTexts(mesh)).to.deep.equal([]);
         const colours = mesh.material.subMaterials.map((m) =>
           (m.diffuseColor ?? m.albedoColor).toHexString().toLowerCase()
         );
-        expect(colours).to.deep.equal(PIE_PALETTE.slice(0, 2));
+        expect(colours).to.deep.equal(CHART_PALETTE.slice(0, 2));
       }
     });
 
@@ -1071,8 +1066,8 @@ export function runChartsTests(flock) {
             LAYOUT: 'STACK',
             NUMBERS: 'FALSE',
             EMOJI: 'Icon',
-            COLOURS: PICTOGRAM_NONE,
-            MATERIAL: PICTOGRAM_NONE,
+            COLOURS: NO_COLUMN,
+            MATERIAL: NO_COLUMN,
           },
           inputs: { EACH: number(2), SIZE: number(1.5), X: number(1), Y: number(2), Z: number(3) },
         })
@@ -1244,7 +1239,7 @@ export function runChartsTests(flock) {
         mesh.material.subMaterials.map((m) =>
           (m.diffuseColor ?? m.albedoColor).toHexString().toLowerCase()
         );
-      expect(colours()).to.deep.equal(PIE_PALETTE.slice(0, 2));
+      expect(colours()).to.deep.equal(CHART_PALETTE.slice(0, 2));
       flock.changeColorMesh(mesh, '#00ff00');
       flock.addTableRow('Votes', ['Fish', 2]);
       await settle();
@@ -1288,7 +1283,7 @@ export function runChartsTests(flock) {
       expect(valueTitle(bar({ table: 'Shop', labels: 'Item', sizes: 'Share' }))).to.equal(
         'Share (%)'
       );
-      expect(valueTitle(bar({ sizes: PIE_COUNT_ROWS, amountTitle: 'UNIT' }))).to.equal('Count');
+      expect(valueTitle(bar({ sizes: COUNT_ROWS, amountTitle: 'UNIT' }))).to.equal('Count');
     });
 
     it('leaves the axes out when asked, and removes them with the chart', function () {
@@ -1317,8 +1312,8 @@ export function runChartsTests(flock) {
         TABLE: { name: 'Votes' },
         LABELS: 'Pet',
         SIZES: 'Count',
-        COLOURS: PIE_DEFAULT_COLOURS,
-        MATERIAL: PICTOGRAM_NONE,
+        COLOURS: DEFAULT_COLOURS,
+        MATERIAL: NO_COLUMN,
         LAYOUT: 'ROW',
         NUMBERS: 'FALSE',
         AXES: 'FALSE',
@@ -1725,7 +1720,7 @@ export function runChartsTests(flock) {
     });
 
     it('leaves the labels out when labels are none', function () {
-      const mesh = chart({ labels: PICTOGRAM_NONE });
+      const mesh = chart({ labels: NO_COLUMN });
       expect(parts(mesh, 'label')).to.have.length(0);
       expect(mesh.metadata.line.points).to.have.length(2);
       expect(
@@ -1801,7 +1796,7 @@ export function runChartsTests(flock) {
         'How long',
       ]);
       expect(titled({ labelsTitle: 'CUSTOM', labelsTitleText: ' ' })[0]).to.equal('Distance (km)');
-      const custom = { labels: PICTOGRAM_NONE, labelsTitle: 'CUSTOM', labelsTitleText: 5 };
+      const custom = { labels: NO_COLUMN, labelsTitle: 'CUSTOM', labelsTitleText: 5 };
       expect(titled(custom)[0]).to.equal('5');
     });
 
@@ -1860,7 +1855,7 @@ export function runChartsTests(flock) {
     });
 
     it('has no row title when labels are none, and no axes when asked', function () {
-      expect(titles(chart({ labels: PICTOGRAM_NONE }))).to.deep.equal(['valueTitle']);
+      expect(titles(chart({ labels: NO_COLUMN }))).to.deep.equal(['valueTitle']);
       expect(axes(chart({ axes: false }))).to.have.length(0);
     });
 

@@ -1,23 +1,14 @@
-import { liveTable, observeTableRenames, observeTables, tableLabel } from './tables.js';
-import { followTable } from './tableViews.js';
+import { observeTableRenames, observeTables, tableLabel } from './tables.js';
+import { chartData, followTable } from './tableViews.js';
 import { meshRect } from './boards.js';
-import {
-  labelAnchor,
-  percentText,
-  PIE_COUNT_ROWS,
-  PIE_DEFAULT_COLOURS,
-  PIE_EMPTY_COLOUR,
-  PIE_RADIUS,
-  PIE_THICKNESS,
-  pieGeometry,
-  pieSlices,
-} from './piegeometry.js';
+import { DEFAULT_COLOURS, EMPTY_COLOUR } from './chartcolours.js';
+import { COUNT_ROWS, NO_COLUMN } from './chartrows.js';
+import { percentText, PIE_RADIUS, PIE_THICKNESS, pieGeometry, pieSlices } from './piegeometry.js';
 import {
   iconDepth,
   outlineLayout,
   PICTOGRAM_EACH,
   PICTOGRAM_LAYOUTS,
-  PICTOGRAM_NONE,
   PICTOGRAM_SHAPES,
   PICTOGRAM_SIZE,
   pictogramGeometry,
@@ -32,10 +23,8 @@ import {
   lineChartLayout,
   lineChartRows,
 } from './linechartgeometry.js';
-import { tableColumnIndex } from './chartrows.js';
 import { copyScale } from './copies.js';
 import { createHullShape } from './physics.js';
-import { AXIS_COLOUR, AXIS_THICKNESS, AXIS_TITLES, axisGeometry } from './axisgeometry.js';
 import { TEXTURE_TILE_SIZE } from '../config.js';
 import {
   registerUITable,
@@ -43,20 +32,22 @@ import {
   unregisterUIControl,
 } from '../accessibility/uiA11y.js';
 import { translate } from '../main/translation.js';
+import { shortLabel, whenLabelFontReady } from './dataLabels.js';
+import { clearAxes, drawAxes, axisTexts, readAxisOptions, axisTitles } from './chartaxes.js';
 import {
-  createLabel,
-  disposeLabel,
-  excludeFromEffects,
-  fitLabel,
-  LABEL_GAP_SHARE,
-  LABEL_HIDE_DISTANCE,
-  labelPixels,
-  paintLabel,
-  sameContent,
-  shortLabel,
-  whenLabelFontReady,
-  worldPerPixel,
-} from './dataLabels.js';
+  rowName,
+  columnHeading,
+  amountText,
+  renewLabels,
+  clearLabels,
+  addTextLabel,
+  addSliceLabel,
+  readChartTitle,
+  chartTitle,
+  topTitle,
+  sizePieLabels,
+  sizeRowLabels,
+} from './chartlabels.js';
 
 let flock;
 
@@ -79,10 +70,6 @@ const size = (value, fallback) => {
 const chartKey = (chart, parts) =>
   JSON.stringify([chart.table, chart.labelColumn, chart.sizes, chart.title, ...parts]);
 
-function pieData(pie) {
-  return liveTable(pie.table) ?? { columns: [], rows: [] };
-}
-
 function paintColours(pie, slices) {
   const override = pie.mesh.metadata?.pieColours;
   const colours = slices.length
@@ -90,7 +77,7 @@ function paintColours(pie, slices) {
         if (!override || (slice.other && i >= override.length)) return slice.colour;
         return override[i % override.length];
       })
-    : [PIE_EMPTY_COLOUR];
+    : [EMPTY_COLOUR];
   return colours.map((c) => flock.BABYLON.Color3.FromHexString(flock.getColorFromString(c)));
 }
 
@@ -104,167 +91,16 @@ function vertexColours(pie, slices, sliceIndex) {
   return data;
 }
 
-const isBoxed = (slice) => typeof slice.ticked === 'boolean';
-
-function sliceContent(slice) {
-  const percent = percentText(slice.fraction);
-  return isBoxed(slice)
-    ? { text: percent, ticked: slice.ticked }
-    : { text: `${shortLabel(slice.label)} ${percent}` };
-}
-
-function sliceName(slice) {
-  if (!isBoxed(slice)) return slice.label;
-  return translate(slice.ticked ? 'table_checkbox_ticked' : 'table_checkbox_unticked');
-}
-
-function chartLabel(chart, part, content, metadata) {
-  const name = `${chart.mesh.name}_${part}`;
-  const kept = chart.spareLabels.get(name);
-  if (!kept) return createLabel(name, content, { parent: chart.mesh, metadata });
-  chart.spareLabels.delete(name);
-  if (!sameContent(kept.content, content)) {
-    kept.content = content;
-    Object.assign(kept.plane.metadata, metadata);
-    paintLabel(kept, kept.font ?? labelPixels());
-  }
-  return kept;
-}
-
-function renewLabels(chart, makeLabels) {
-  chart.spareLabels = new Map(chart.labelParts.map((label) => [label.plane.name, label]));
-  chart.labelParts = makeLabels();
-  for (const label of chart.spareLabels.values()) disposeLabel(label);
-  chart.spareLabels = null;
-}
-
-function addLabel(pie, slice, index) {
-  const label = chartLabel(pie, `label${index}`, sliceContent(slice), { pieLabel: true });
-  return Object.assign(label, { slice });
-}
-
-const TITLE_FONT_SHARE = 1.2;
-const TITLE_ROOM = 2;
-const TITLE_VIEW_SHARE = 0.9;
-const TITLE_NUDGE_SHARE = 0.25;
-const MAX_TITLE_CHARACTERS = 60;
-
-function readChartTitle(chart, options) {
-  if ('title' in options) chart.title = String(options.title ?? '').trim();
-}
-
-function chartTitle(chart, place) {
-  if (!chart.title) return [];
-  const label = addPictogramLabel(
-    chart,
-    'title',
-    shortLabel(chart.title, MAX_TITLE_CHARACTERS),
-    place
-  );
-  return [Object.assign(label, { fontShare: TITLE_FONT_SHARE })];
-}
-
-function topTitle(chart, top) {
-  return chartTitle(chart, {
-    x: chart.layout.start + chart.layout.width / 2,
-    y: top,
-    start: chart.layout.start,
-    side: 'above',
-    clear: true,
-    room: chart.size * TITLE_ROOM,
-    title: true,
-    main: true,
-  });
-}
-
 const meshTop = (mesh) => mesh.getBoundingInfo().boundingBox.maximum.y;
 
-const viewUnit = (label, unit, engine) =>
-  unit * Math.min(1, (engine.getRenderWidth() * TITLE_VIEW_SHARE) / label.layout.bubbleWidth);
-
-let worldScale = null;
-let basePoint = null;
-
-function sizeLabels(pie) {
-  const scene = flock.scene;
-  const camera = scene?.activeCamera;
-  const engine = scene?.getEngine();
-  if (!camera || !engine || !pie.labelParts.length) return;
-  const view = worldPerPixel(camera, engine, pie.mesh.getAbsolutePosition());
-  if (!view) return;
-  worldScale ??= new flock.BABYLON.Vector3();
-  pie.mesh.getWorldMatrix().decompose(worldScale);
-  const across = (Math.abs(worldScale.x) + Math.abs(worldScale.y)) / 2 || 1;
-  const font = labelPixels();
-  const near = view.depth <= LABEL_HIDE_DISTANCE;
-  let top = pie.radius;
-  for (const label of pie.labelParts) {
-    if (label.place) {
-      placePieTitle(pie, label, { top, font, near, view, across, camera, engine });
-      continue;
-    }
-    const front = pie.frontLabel !== undefined && sliceName(label.slice) === pie.frontLabel;
-    if (label.font !== font) paintLabel(label, font);
-    label.plane.isVisible = near;
-    label.base ??= label.anchor.position.clone();
-    basePoint ??= new flock.BABYLON.Vector3();
-    flock.BABYLON.Vector3.TransformCoordinatesToRef(
-      label.base,
-      pie.mesh.getWorldMatrix(),
-      basePoint
-    );
-    const own = worldPerPixel(camera, engine, basePoint);
-    const unit = (own ?? view).unit;
-    const { bubbleWidth, bubbleHeight } = label.layout;
-    const [x, y] = labelAnchor(label.slice, {
-      radius: pie.radius,
-      width: (bubbleWidth * unit) / across,
-      height: (bubbleHeight * unit) / across,
-      gap: (font * LABEL_GAP_SHARE * unit) / across,
-    });
-    top = Math.max(top, y + (bubbleHeight * unit) / across / 2);
-    label.base.set(x, y, -pie.thickness / 2);
-    label.anchor.position.copyFrom(label.base);
-    fitLabel(label, { unit, front, camera, perspective: Boolean(view.depth), scale: worldScale });
-  }
-}
-
-function placePieTitle(pie, label, { top, font, near, view, across, camera, engine }) {
-  const own = font * label.fontShare;
-  if (label.font !== own) paintLabel(label, own);
-  label.plane.isVisible = near;
-  basePoint ??= new flock.BABYLON.Vector3();
-  basePoint.set(0, top, -pie.thickness / 2);
-  flock.BABYLON.Vector3.TransformCoordinatesToRef(basePoint, pie.mesh.getWorldMatrix(), basePoint);
-  const unit = viewUnit(label, (worldPerPixel(camera, engine, basePoint) ?? view).unit, engine);
-  const rise = (own * LABEL_GAP_SHARE + label.layout.bubbleHeight / 2) * unit;
-  label.anchor.position.set(0, top + rise / across, -pie.thickness / 2);
-  fitLabel(label, {
-    unit,
-    front: false,
-    camera,
-    perspective: Boolean(view.depth),
-    scale: worldScale,
-  });
-}
-
-function clearLabels(pie) {
-  for (const label of pie.labelParts) disposeLabel(label);
-  pie.labelParts = [];
-}
-
-function columnHeading(pie) {
-  return pie.sizes === PIE_COUNT_ROWS ? translate('pie_count_heading') : pie.sizes;
-}
-
-function updateTwin(pie, slices) {
+function updatePieTwin(pie, slices) {
   registerUITable(
     pie.twinId,
     {
       caption: pie.title || tableLabel(pie.table),
       columns: [pie.labelColumn, columnHeading(pie), translate('pie_percent_heading')],
       rows: slices.map((slice) => [
-        sliceName(slice),
+        rowName(slice),
         amountText(slice.value),
         percentText(slice.fraction),
       ]),
@@ -274,9 +110,9 @@ function updateTwin(pie, slices) {
   );
 }
 
-function build(pie) {
+function buildPie(pie) {
   const { BABYLON } = flock;
-  const slices = pieSlices(pieData(pie), {
+  const slices = pieSlices(chartData(pie), {
     labels: pie.labelColumn,
     sizes: pie.sizes,
     colours: pie.colours,
@@ -301,12 +137,12 @@ function build(pie) {
   pie.slices = slices;
 
   renewLabels(pie, () => [
-    ...slices.map((slice, i) => addLabel(pie, slice, i)),
+    ...slices.map((slice, i) => addSliceLabel(pie, slice, i)),
     ...chartTitle(pie, { main: true }),
   ]);
-  sizeLabels(pie);
-  sizeLabels(pie);
-  updateTwin(pie, slices);
+  sizePieLabels(pie);
+  sizePieLabels(pie);
+  updatePieTwin(pie, slices);
 }
 
 function repaint(pie) {
@@ -369,7 +205,7 @@ function watchSliceClicks(pie) {
   pie.picker = scene.onPointerObservable.add((info) => {
     const pick = info.pickInfo?.hit ? info.pickInfo : scene.pick(scene.pointerX, scene.pointerY);
     const slice = sliceAt(pie, pick);
-    if (slice) pie.frontLabel = sliceName(slice);
+    if (slice) pie.frontLabel = rowName(slice);
   }, BABYLON.PointerEventTypes.POINTERTAP);
 }
 
@@ -390,7 +226,7 @@ function removeChart(chart) {
   }
 }
 
-function pieColourList(input) {
+function colourList(input) {
   if (typeof input === 'string') return [input];
   if (Array.isArray(input)) {
     const list = input.flat(Infinity);
@@ -409,14 +245,9 @@ const emptyRow = () => ({
   label: '',
   value: 1,
   emoji: null,
-  colour: PIE_EMPTY_COLOUR,
+  colour: EMPTY_COLOUR,
   material: null,
 });
-
-function rowName(row) {
-  if (typeof row.ticked !== 'boolean') return row.label;
-  return translate(row.ticked ? 'table_checkbox_ticked' : 'table_checkbox_unticked');
-}
 
 function emojiMaterial(pic, emoji) {
   const kept = pic.emojiMaterials.get(emoji);
@@ -458,8 +289,8 @@ function pruneEmojiMaterials(pic, used) {
   }
 }
 
-function lookMaterial(pic, row, index) {
-  const override = pic.override;
+function lookMaterial(chart, row, index) {
+  const override = chart.override;
   let look;
   if (Array.isArray(override)) look = override[index % override.length];
   else if (override) look = override;
@@ -468,114 +299,19 @@ function lookMaterial(pic, row, index) {
   return flock.getOrCreateMaterial(look, 1);
 }
 
-const LABEL_TILT = Math.PI / 4;
-const LABEL_ROOM_SHARE = 0.9;
-
-function amountText(value, step = value) {
-  const digits = step ? 2 - Math.floor(Math.log10(Math.abs(step))) : 2;
-  return String(Number(value.toFixed(Math.min(100, Math.max(2, digits)))));
-}
-
-function addPictogramLabel(pic, name, text, place) {
-  const metadata = { [pic.labelTag ?? 'pictogramLabel']: true, text };
-  const label = chartLabel(pic, name, { text }, metadata);
-  return Object.assign(label, { place });
-}
-
-function sizeRowLabels(pic) {
-  const scene = flock.scene;
-  const camera = scene?.activeCamera;
-  const engine = scene?.getEngine();
-  if (!camera || !engine || !pic.labelParts.length) return;
-  worldScale ??= new flock.BABYLON.Vector3();
-  pic.mesh.getWorldMatrix().decompose(worldScale);
-  const across = (Math.abs(worldScale.x) + Math.abs(worldScale.y)) / 2 || 1;
-  const font = labelPixels();
-  const front = pic.front ?? -iconDepth(pic.shape, pic.size) / 2;
-  basePoint ??= new flock.BABYLON.Vector3();
-  let widest = 0;
-  let raised = -Infinity;
-  let lowered = Infinity;
-  let heading = null;
-  for (const label of pic.labelParts) {
-    const own = font * (label.fontShare ?? 1);
-    if (label.font !== own) paintLabel(label, own);
-    if (label.place.fit === 'width') widest = Math.max(widest, label.layout.bubbleWidth);
-  }
-  for (const label of pic.labelParts) {
-    const place = label.place;
-    basePoint.set(place.x, place.y, front);
-    flock.BABYLON.Vector3.TransformCoordinatesToRef(
-      basePoint,
-      pic.mesh.getWorldMatrix(),
-      basePoint
-    );
-    const view = worldPerPixel(camera, engine, basePoint);
-    label.plane.isVisible = view !== null && view.depth <= LABEL_HIDE_DISTANCE;
-    if (!view) continue;
-    const extent = place.fit === 'width' ? widest : label.layout.bubbleHeight;
-    const fits = (place.room * LABEL_ROOM_SHARE * across) / extent;
-    const smallest = Math.min(view.unit, fits);
-    const unit = place.main ? viewUnit(label, smallest, engine) : smallest;
-    const gap = (label.font * LABEL_GAP_SHARE * unit) / across;
-    const width = (label.layout.bubbleWidth * unit) / across;
-    const height = (label.layout.bubbleHeight * unit) / across;
-    const tilted = place.side === 'below' && !place.flat;
-    const shift = { start: width / 2, end: -width / 2 - gap }[place.align] ?? 0;
-    const x = place.x + shift;
-    label.plane.rotation.z = tilted ? LABEL_TILT : 0;
-    if (tilted) {
-      const reach = width / 2 - height / 2;
-      const y = place.y - gap - height / 2 - reach * Math.sin(LABEL_TILT);
-      const drop = (width * Math.sin(LABEL_TILT) + height * Math.cos(LABEL_TILT)) / 2;
-      lowered = Math.min(lowered, y - drop);
-      label.anchor.position.set(place.x - reach * Math.cos(LABEL_TILT), y, front);
-    } else if (place.side === 'below') {
-      const y = Math.min(place.y, place.clear ? lowered : Infinity) - gap - height / 2;
-      if (!place.title) lowered = Math.min(lowered, y - height / 2);
-      label.anchor.position.set(x, y, front);
-    } else if (place.side === 'above') {
-      let base = Math.max(place.y, place.clear ? raised : -Infinity);
-      let nudge = 0;
-      if (place.main && heading?.right > Math.min(place.start, x - width / 2 - gap)) {
-        nudge = place.start - (x - width / 2);
-        if (heading.right > place.start || nudge > width * TITLE_NUDGE_SHARE) {
-          nudge = 0;
-          base = Math.max(base, heading.top);
-        }
-      }
-      const y = base + gap + height / 2;
-      if (!place.title) raised = Math.max(raised, y + height / 2);
-      else if (!place.main) heading = { right: x + width / 2, top: y + height / 2 };
-      label.anchor.position.set(x + Math.max(0, nudge), y, front);
-    } else {
-      const side = place.side === 'right' ? 1 : -1;
-      if (!place.title) raised = Math.max(raised, place.y + height / 2);
-      label.anchor.position.set(place.x + side * (gap + width / 2), place.y, front);
-    }
-    fitLabel(label, {
-      unit,
-      front: false,
-      camera,
-      perspective: Boolean(view.depth),
-      scale: worldScale,
-    });
-  }
-}
-
-function updatePictogramTwin(pic, rows) {
+function updateRowTwin(chart, rows) {
   registerUITable(
-    pic.twinId,
+    chart.twinId,
     {
-      caption: pic.title || tableLabel(pic.table),
+      caption: chart.title || tableLabel(chart.table),
       columns: [
-        pic.labelColumn === PICTOGRAM_NONE ? translate('chart_row_heading') : pic.labelColumn,
-        columnHeading(pic),
+        chart.labelColumn === NO_COLUMN ? translate('chart_row_heading') : chart.labelColumn,
+        columnHeading(chart),
       ],
       rows: rows.map((row) => [rowName(row), amountText(row.value)]),
       footer: rows.length ? '' : translate('board_no_table'),
     },
-    () => meshRect(pic.mesh)
+    () => meshRect(chart.mesh)
   );
 }
 
@@ -587,7 +323,7 @@ function refitBody(chart) {
 
 function buildPictogram(pic) {
   const { BABYLON } = flock;
-  const found = pictogramRows(pieData(pic), {
+  const found = pictogramRows(chartData(pic), {
     labels: pic.labelColumn,
     sizes: pic.sizes,
     emoji: pic.emoji,
@@ -648,151 +384,44 @@ function buildPictogram(pic) {
 
   renewLabels(pic, () => [
     ...found.map((row, i) =>
-      addPictogramLabel(pic, `label${i}`, shortLabel(rowName(row)), layout.labels[i])
+      addTextLabel(pic, `label${i}`, shortLabel(rowName(row)), layout.labels[i])
     ),
     ...layout.numbers.map((place, i) =>
-      addPictogramLabel(pic, `number${i}`, amountText(place.value, layout.each), place)
+      addTextLabel(pic, `number${i}`, amountText(place.value, layout.each), place)
     ),
     ...(layout.key
-      ? [addPictogramLabel(pic, 'key', `= ${amountText(layout.key.value)}`, layout.key)]
+      ? [addTextLabel(pic, 'key', `= ${amountText(layout.key.value)}`, layout.key)]
       : []),
     ...topTitle(pic, meshTop(pic.mesh)),
   ]);
   sizeRowLabels(pic);
-  updatePictogramTwin(pic, found);
+  updateRowTwin(pic, found);
   refitBody(pic);
 }
 
-function applyPictogramLook(pic, colorInput) {
-  const colours = pieColourList(colorInput);
+function applyRowLook(chart, colorInput) {
+  const colours = colourList(colorInput);
   const described = typeof colorInput === 'object' && colorInput !== null;
   if (!colours && !described) return false;
-  pic.override = colours ?? colorInput;
-  pic.builtKey = null;
-  pic.rebuild();
+  chart.override = colours ?? colorInput;
+  chart.builtKey = null;
+  chart.rebuild();
   return true;
 }
 
 function readPictogramOptions(pic, options) {
   if ('table' in options) pic.table = String(options.table ?? '');
   if ('labels' in options) pic.labelColumn = String(options.labels ?? '');
-  if ('sizes' in options) pic.sizes = String(options.sizes ?? PIE_COUNT_ROWS);
-  if ('emoji' in options) pic.emoji = String(options.emoji ?? PICTOGRAM_NONE);
-  if ('colours' in options) pic.colours = String(options.colours ?? PIE_DEFAULT_COLOURS);
-  if ('material' in options) pic.material = String(options.material ?? PICTOGRAM_NONE);
+  if ('sizes' in options) pic.sizes = String(options.sizes ?? COUNT_ROWS);
+  if ('emoji' in options) pic.emoji = String(options.emoji ?? NO_COLUMN);
+  if ('colours' in options) pic.colours = String(options.colours ?? DEFAULT_COLOURS);
+  if ('material' in options) pic.material = String(options.material ?? NO_COLUMN);
   if ('shape' in options) pic.shape = pictogramShape(options.shape);
   if ('layout' in options) pic.arrangement = pictogramArrangement(options.layout);
   if ('each' in options) pic.each = size(options.each, PICTOGRAM_EACH);
   if ('size' in options) pic.size = size(options.size, PICTOGRAM_SIZE);
   if ('numbers' in options) pic.numbers = options.numbers !== false;
   readChartTitle(pic, options);
-}
-
-function clearAxes(chart) {
-  const mesh = chart.axisMesh;
-  if (!mesh) return;
-  mesh.material?.dispose();
-  if (!mesh.isDisposed()) mesh.dispose();
-  chart.axisMesh = null;
-}
-
-function axisMesh(chart) {
-  if (chart.axisMesh && !chart.axisMesh.isDisposed()) return chart.axisMesh;
-  const { BABYLON, scene } = flock;
-  const mesh = new BABYLON.Mesh(`${chart.mesh.name}_axes`, scene);
-  mesh.parent = chart.mesh;
-  mesh.isPickable = false;
-  mesh.checkCollisions = false;
-  mesh.receiveShadows = false;
-  mesh.metadata = { isTextPlane: true, chartAxes: true };
-  const material = new BABYLON.StandardMaterial(`${mesh.name}_material`, scene);
-  material.disableLighting = true;
-  material.diffuseColor = BABYLON.Color3.Black();
-  material.specularColor = BABYLON.Color3.Black();
-  material.emissiveColor = BABYLON.Color3.FromHexString(AXIS_COLOUR);
-  material.backFaceCulling = false;
-  mesh.material = material;
-  excludeFromEffects(mesh);
-  chart.axisMesh = mesh;
-  return mesh;
-}
-
-function drawAxes(chart, axes, z) {
-  const lines = axes?.lines ?? [];
-  if (!lines.length) {
-    clearAxes(chart);
-    return;
-  }
-  const geometry = axisGeometry(lines, { thickness: AXIS_THICKNESS * chart.size, z });
-  const vertexData = new flock.BABYLON.VertexData();
-  vertexData.positions = geometry.positions;
-  vertexData.normals = geometry.normals;
-  vertexData.indices = geometry.indices;
-  vertexData.applyToMesh(axisMesh(chart), true);
-}
-
-function columnUnit(chart, column) {
-  const table = pieData(chart);
-  const spec = table.specs?.[tableColumnIndex(table, column)];
-  if (spec?.type === 'money') {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: spec.currency,
-      currencyDisplay: 'narrowSymbol',
-    })
-      .formatToParts(0)
-      .find((part) => part.type === 'currency')?.value;
-  }
-  if (spec?.type !== 'number') return '';
-  return spec.format === 'percent' ? '%' : (spec.unit ?? '');
-}
-
-function axisText(mode, custom, name, unit) {
-  if (mode === 'NONE') return '';
-  if (mode === 'CUSTOM' && custom) return custom;
-  if (!unit || mode === 'NAME') return name;
-  return mode === 'UNIT' ? unit : `${name} (${unit})`;
-}
-
-function axisTexts(chart) {
-  const counting = chart.sizes === PIE_COUNT_ROWS;
-  const unlabelled = chart.labelColumn === PICTOGRAM_NONE;
-  return {
-    value: axisText(
-      chart.amountTitle,
-      chart.amountTitleText,
-      columnHeading(chart),
-      counting ? '' : columnUnit(chart, chart.sizes)
-    ),
-    category: axisText(
-      chart.labelsTitle,
-      chart.labelsTitleText,
-      unlabelled ? '' : chart.labelColumn,
-      unlabelled ? '' : columnUnit(chart, chart.labelColumn)
-    ),
-  };
-}
-
-const axisTitle = (value) => {
-  const upper = String(value ?? '').toUpperCase();
-  return AXIS_TITLES.includes(upper) ? upper : 'BOTH';
-};
-
-function readAxisOptions(chart, options) {
-  if ('axes' in options) chart.axes = options.axes !== false;
-  for (const name of ['labelsTitle', 'amountTitle']) {
-    if (name in options) chart[name] = axisTitle(options[name]);
-    const text = `${name}Text`;
-    if (text in options) chart[text] = String(options[text] ?? '').trim();
-  }
-}
-
-function axisTitles(chart, axes) {
-  if (!axes) return [];
-  const texts = axisTexts(chart);
-  return ['value', 'category']
-    .filter((axis) => texts[axis])
-    .map((axis) => addPictogramLabel(chart, `${axis}Title`, shortLabel(texts[axis]), axes[axis]));
 }
 
 const barArrangement = (layout) => {
@@ -802,7 +431,7 @@ const barArrangement = (layout) => {
 
 function buildBarChart(bar) {
   const { BABYLON } = flock;
-  const found = barRows(pieData(bar), {
+  const found = barRows(chartData(bar), {
     labels: bar.labelColumn,
     sizes: bar.sizes,
     colours: bar.colours,
@@ -860,10 +489,10 @@ function buildBarChart(bar) {
     ...(drawn
       ? [
           ...found.map((row, i) =>
-            addPictogramLabel(bar, `label${i}`, shortLabel(rowName(row)), layout.labels[i])
+            addTextLabel(bar, `label${i}`, shortLabel(rowName(row)), layout.labels[i])
           ),
           ...layout.numbers.map((place, i) =>
-            addPictogramLabel(bar, `number${i}`, amountText(place.value), place)
+            addTextLabel(bar, `number${i}`, amountText(place.value), place)
           ),
           ...axisTitles(bar, layout.axes),
         ]
@@ -872,16 +501,16 @@ function buildBarChart(bar) {
   ]);
   drawAxes(bar, layout.axes, -iconDepth('cube', bar.size) / 2);
   sizeRowLabels(bar);
-  updatePictogramTwin(bar, found);
+  updateRowTwin(bar, found);
   refitBody(bar);
 }
 
 function readBarChartOptions(bar, options) {
   if ('table' in options) bar.table = String(options.table ?? '');
   if ('labels' in options) bar.labelColumn = String(options.labels ?? '');
-  if ('sizes' in options) bar.sizes = String(options.sizes ?? PIE_COUNT_ROWS);
-  if ('colours' in options) bar.colours = String(options.colours ?? PIE_DEFAULT_COLOURS);
-  if ('material' in options) bar.material = String(options.material ?? PICTOGRAM_NONE);
+  if ('sizes' in options) bar.sizes = String(options.sizes ?? COUNT_ROWS);
+  if ('colours' in options) bar.colours = String(options.colours ?? DEFAULT_COLOURS);
+  if ('material' in options) bar.material = String(options.material ?? NO_COLUMN);
   if ('layout' in options) bar.arrangement = barArrangement(options.layout);
   if ('scale' in options) bar.scale = copyScale(options.scale);
   if ('size' in options) bar.size = size(options.size, BAR_SIZE);
@@ -914,7 +543,7 @@ function keepChartBounds(chart) {
 }
 
 function buildLineChart(chart) {
-  const found = lineChartRows(pieData(chart), {
+  const found = lineChartRows(chartData(chart), {
     labels: chart.labelColumn,
     sizes: chart.sizes,
   });
@@ -945,26 +574,26 @@ function buildLineChart(chart) {
   chart.layout = layout;
   flock.setLineShape(mesh, settings);
 
-  const labelled = chart.labelColumn !== PICTOGRAM_NONE;
+  const labelled = chart.labelColumn !== NO_COLUMN;
   renewLabels(chart, () => [
     ...(labelled ? layout.labels : []).map((place) =>
-      addPictogramLabel(chart, `label${place.row}`, shortLabel(rowName(found[place.row])), place)
+      addTextLabel(chart, `label${place.row}`, shortLabel(rowName(found[place.row])), place)
     ),
     ...layout.numbers.map((place, i) =>
-      addPictogramLabel(chart, `number${i}`, amountText(place.value), place)
+      addTextLabel(chart, `number${i}`, amountText(place.value), place)
     ),
     ...axisTitles(chart, layout.axes),
     ...topTitle(chart, layout.top),
   ]);
   drawAxes(chart, layout.axes, chart.front);
   sizeRowLabels(chart);
-  updatePictogramTwin(chart, found);
+  updateRowTwin(chart, found);
 }
 
 function readLineChartOptions(chart, options) {
   if ('table' in options) chart.table = String(options.table ?? '');
   if ('labels' in options) chart.labelColumn = String(options.labels ?? '');
-  if ('sizes' in options) chart.sizes = String(options.sizes ?? PIE_COUNT_ROWS);
+  if ('sizes' in options) chart.sizes = String(options.sizes ?? COUNT_ROWS);
   if ('color' in options) chart.colour = options.color ?? LINE_CHART_COLOUR;
   if ('scale' in options) chart.scale = copyScale(options.scale);
   if ('size' in options) {
@@ -979,8 +608,8 @@ function readLineChartOptions(chart, options) {
 function readPieOptions(pie, options) {
   if ('table' in options) pie.table = String(options.table ?? '');
   if ('labels' in options) pie.labelColumn = String(options.labels ?? '');
-  if ('sizes' in options) pie.sizes = String(options.sizes ?? PIE_COUNT_ROWS);
-  if ('colours' in options) pie.colours = String(options.colours ?? PIE_DEFAULT_COLOURS);
+  if ('sizes' in options) pie.sizes = String(options.sizes ?? COUNT_ROWS);
+  if ('colours' in options) pie.colours = String(options.colours ?? DEFAULT_COLOURS);
   if ('radius' in options) pie.radius = size(options.radius, PIE_RADIUS);
   if ('thickness' in options) pie.thickness = size(options.thickness, PIE_THICKNESS);
   readChartTitle(pie, options);
@@ -1078,14 +707,14 @@ export const flockCharts = {
     return charts.get(mesh)?.kind === 'line';
   },
 
-  _applyPieColours(mesh, colorInput) {
+  _applyChartColours(mesh, colorInput) {
     const chart = charts.get(mesh);
     if (chart?.kind === 'pictogram' || chart?.kind === 'bar') {
-      return applyPictogramLook(chart, colorInput);
+      return applyRowLook(chart, colorInput);
     }
     const pie = chart;
     if (!pie) return false;
-    const colours = pieColourList(colorInput);
+    const colours = colourList(colorInput);
     if (!colours) return false;
     mesh.metadata.pieColours = colours;
     const material = mesh.material;
@@ -1100,7 +729,7 @@ export const flockCharts = {
     if (pie?.kind !== 'pie') return;
     readPieOptions(pie, options);
     followTable(pie);
-    build(pie);
+    buildPie(pie);
   },
 
   setPictogramShape(mesh, options = {}) {
@@ -1134,7 +763,7 @@ export const flockCharts = {
       table = '',
       title = '',
       labels = '',
-      sizes = PIE_COUNT_ROWS,
+      sizes = COUNT_ROWS,
       color = LINE_CHART_COLOUR,
       scale = null,
       numbers = true,
@@ -1181,9 +810,9 @@ export const flockCharts = {
       table = '',
       title = '',
       labels = '',
-      sizes = PIE_COUNT_ROWS,
-      colours = PIE_DEFAULT_COLOURS,
-      material = PICTOGRAM_NONE,
+      sizes = COUNT_ROWS,
+      colours = DEFAULT_COLOURS,
+      material = NO_COLUMN,
       layout = 'STACK',
       scale = null,
       numbers = true,
@@ -1237,10 +866,10 @@ export const flockCharts = {
       table = '',
       title = '',
       labels = '',
-      sizes = PIE_COUNT_ROWS,
-      emoji = PICTOGRAM_NONE,
-      colours = PIE_DEFAULT_COLOURS,
-      material = PICTOGRAM_NONE,
+      sizes = COUNT_ROWS,
+      emoji = NO_COLUMN,
+      colours = DEFAULT_COLOURS,
+      material = NO_COLUMN,
       shape = 'cube',
       layout = 'ROW',
       numbers = true,
@@ -1257,6 +886,7 @@ export const flockCharts = {
         multi: new flock.BABYLON.MultiMaterial(`${name}_materials`, flock.scene),
         rows: [],
         rowIndex: [],
+        labelTag: 'pictogramLabel',
         emojiMaterials: new Map(),
         override: null,
       }),
@@ -1289,8 +919,8 @@ export const flockCharts = {
       table = '',
       title = '',
       labels = '',
-      sizes = PIE_COUNT_ROWS,
-      colours = PIE_DEFAULT_COLOURS,
+      sizes = COUNT_ROWS,
+      colours = DEFAULT_COLOURS,
       radius = PIE_RADIUS,
       thickness = PIE_THICKNESS,
       ...placing
@@ -1303,8 +933,8 @@ export const flockCharts = {
       fields: () => ({ labelTag: 'pieTitle', slices: [], sliceIndex: [] }),
       read: (pie) =>
         readPieOptions(pie, { table, title, labels, sizes, colours, radius, thickness }),
-      build,
-      sizeLabels,
+      build: buildPie,
+      sizeLabels: sizePieLabels,
       prepare: watchSliceClicks,
       finish: (pie, blockKey, name) => finishSolidChart(pie.mesh, blockKey, pieMaterial(name)),
     });

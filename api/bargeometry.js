@@ -1,5 +1,6 @@
-import { PIE_COUNT_ROWS, PIE_DEFAULT_COLOURS } from './piegeometry.js';
-import { PICTOGRAM_NONE, pictogramRows, ROW_STEP } from './pictogramgeometry.js';
+import { DEFAULT_COLOURS } from './chartcolours.js';
+import { columnDefaults, columnOfType, NO_COLUMN } from './chartrows.js';
+import { pictogramRows, ROW_STEP } from './pictogramgeometry.js';
 import { MAX_DATA_LENGTH } from '../config.js';
 import { drawnLines } from './axisgeometry.js';
 
@@ -14,23 +15,15 @@ const EPSILON = 1e-9;
 
 const tidy = (value) => Number(value.toPrecision(12));
 
-export function barColumnDefaults(specs) {
-  const names = specs.map((spec) => spec?.name).filter((name) => typeof name === 'string');
-  const numeric = specs.find((spec) => ['number', 'money'].includes(spec?.type))?.name;
-  const untyped = specs.slice(1).find((spec) => !spec?.type)?.name;
-  const colour = specs.find((spec) => spec?.type === 'color')?.name;
-  const material = specs.find((spec) => spec?.type === 'material')?.name;
-  return {
-    LABELS: names[0],
-    SIZES: numeric ?? untyped ?? PIE_COUNT_ROWS,
-    COLOURS: colour ?? PIE_DEFAULT_COLOURS,
-    MATERIAL: material ?? PICTOGRAM_NONE,
-  };
-}
+export const barColumnDefaults = (specs) => ({
+  ...columnDefaults(specs),
+  COLOURS: columnOfType(specs, 'color') ?? DEFAULT_COLOURS,
+  MATERIAL: columnOfType(specs, 'material') ?? NO_COLUMN,
+});
 
 export function barRows(
   table,
-  { labels, sizes, colours = PIE_DEFAULT_COLOURS, material = PICTOGRAM_NONE } = {}
+  { labels, sizes, colours = DEFAULT_COLOURS, material = NO_COLUMN } = {}
 ) {
   const options = { labels, sizes, colours, material, signed: true, most: MAX_BARS };
   return pictogramRows(table, options).map(({ emoji: _emoji, ...row }) => row);

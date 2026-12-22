@@ -1,10 +1,15 @@
 import { normaliseColourInput } from '../blocks/colourvalidation.js';
 import { normaliseEmoji } from '../blocks/emoji.js';
 import { materialFile } from './tables.js';
-import { chartRows, tableColumnIndex } from './chartrows.js';
-import { paletteColours, PIE_COUNT_ROWS, PIE_DEFAULT_COLOURS } from './piegeometry.js';
+import { paletteColours, DEFAULT_COLOURS } from './chartcolours.js';
+import {
+  chartRows,
+  columnDefaults,
+  columnOfType,
+  NO_COLUMN,
+  tableColumnIndex,
+} from './chartrows.js';
 
-export const PICTOGRAM_NONE = '__none__';
 export const PICTOGRAM_SHAPES = ['cube', 'disc'];
 export const PICTOGRAM_LAYOUTS = ['ROW', 'STACK'];
 export const PICTOGRAM_SIZE = 1;
@@ -22,31 +27,25 @@ const WHOLE = 1e-6;
 const NICE_STEPS = [1, 2, 2.5, 5];
 
 export function pictogramColumnDefaults(specs) {
-  const names = specs.map((spec) => spec?.name).filter((name) => typeof name === 'string');
-  const numeric = specs.find((spec) => ['number', 'money'].includes(spec?.type))?.name;
-  const untyped = specs.slice(1).find((spec) => !spec?.type)?.name;
-  const emoji = specs.find((spec) => spec?.type === 'emoji')?.name;
-  const colour = specs.find((spec) => spec?.type === 'color')?.name;
-  const material = specs.find((spec) => spec?.type === 'material')?.name;
+  const emoji = columnOfType(specs, 'emoji');
   return {
-    LABELS: names[0],
-    SIZES: numeric ?? untyped ?? PIE_COUNT_ROWS,
-    EMOJI: emoji ?? PICTOGRAM_NONE,
-    COLOURS: colour ?? (emoji ? PICTOGRAM_NONE : PIE_DEFAULT_COLOURS),
-    MATERIAL: material ?? PICTOGRAM_NONE,
+    ...columnDefaults(specs),
+    EMOJI: emoji ?? NO_COLUMN,
+    COLOURS: columnOfType(specs, 'color') ?? (emoji ? NO_COLUMN : DEFAULT_COLOURS),
+    MATERIAL: columnOfType(specs, 'material') ?? NO_COLUMN,
   };
 }
 
-const linked = (name) => (name === PICTOGRAM_NONE || name === PIE_DEFAULT_COLOURS ? null : name);
+const linked = (name) => (name === NO_COLUMN || name === DEFAULT_COLOURS ? null : name);
 
 export function pictogramRows(
   table,
   {
     labels,
     sizes,
-    emoji = PICTOGRAM_NONE,
-    colours = PIE_DEFAULT_COLOURS,
-    material = PICTOGRAM_NONE,
+    emoji = NO_COLUMN,
+    colours = DEFAULT_COLOURS,
+    material = NO_COLUMN,
     signed = false,
     most = MAX_PICTOGRAM_ROWS,
   } = {}
@@ -63,8 +62,7 @@ export function pictogramRows(
     },
   });
   const palette = paletteColours(result.length);
-  const usePalette =
-    colours === PIE_DEFAULT_COLOURS || tableColumnIndex(table, linked(colours)) !== -1;
+  const usePalette = colours === DEFAULT_COLOURS || tableColumnIndex(table, linked(colours)) !== -1;
   return result.map((row, i) => ({
     ...row,
     colour: row.colour ?? (usePalette ? palette[i] : null),

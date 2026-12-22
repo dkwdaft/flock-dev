@@ -21,10 +21,11 @@ import {
   normaliseDate,
   normaliseMoney,
 } from '../api/tables.js';
-import { PIE_COUNT_ROWS, PIE_DEFAULT_COLOURS, pieColumnDefaults } from '../api/piegeometry.js';
+import { DEFAULT_COLOURS } from '../api/chartcolours.js';
+import { COUNT_ROWS, NO_COLUMN } from '../api/chartrows.js';
+import { pieColumnDefaults } from '../api/piegeometry.js';
 import {
   PICTOGRAM_LAYOUTS,
-  PICTOGRAM_NONE,
   PICTOGRAM_SHAPES,
   pictogramColumnDefaults,
 } from '../api/pictogramgeometry.js';
@@ -448,13 +449,13 @@ function fillChartColumns(block, defaultsFor, fields, specials) {
   }
 }
 
-const PIE_SPECIALS = { SIZES: [PIE_COUNT_ROWS], COLOURS: [PIE_DEFAULT_COLOURS] };
+const PIE_SPECIALS = { SIZES: [COUNT_ROWS], COLOURS: [DEFAULT_COLOURS] };
 
 const PICTOGRAM_SPECIALS = {
-  SIZES: [PIE_COUNT_ROWS],
-  EMOJI: [PICTOGRAM_NONE],
-  COLOURS: [PIE_DEFAULT_COLOURS, PICTOGRAM_NONE],
-  MATERIAL: [PICTOGRAM_NONE],
+  SIZES: [COUNT_ROWS],
+  EMOJI: [NO_COLUMN],
+  COLOURS: [DEFAULT_COLOURS, NO_COLUMN],
+  MATERIAL: [NO_COLUMN],
 };
 
 const CHART_FILLS = {
@@ -469,7 +470,7 @@ const CHART_FILLS = {
   [LINE_CHART_TYPE]: [
     lineChartColumnDefaults,
     LINE_CHART_COLUMN_FIELDS,
-    { ...PICTOGRAM_SPECIALS, LABELS: [PICTOGRAM_NONE] },
+    { ...PICTOGRAM_SPECIALS, LABELS: [NO_COLUMN] },
     'chart',
   ],
 };
@@ -1023,13 +1024,13 @@ export function defineTableBlocks() {
         {
           type: CHART_COLUMN_FIELD,
           name: 'SIZES',
-          special: { value: PIE_COUNT_ROWS, label: 'pie_count_rows' },
+          special: { value: COUNT_ROWS, label: 'pie_count_rows' },
         },
         {
           type: CHART_COLUMN_FIELD,
           name: 'COLOURS',
-          value: PIE_DEFAULT_COLOURS,
-          special: { value: PIE_DEFAULT_COLOURS, label: 'pie_default_colours', first: true },
+          value: DEFAULT_COLOURS,
+          special: { value: DEFAULT_COLOURS, label: 'pie_default_colours', first: true },
         },
         { type: 'input_value', name: 'RADIUS', check: 'Number' },
         { type: 'input_value', name: 'THICKNESS', check: 'Number' },
@@ -1050,7 +1051,7 @@ export function defineTableBlocks() {
     }
   );
 
-  const noLink = { value: PICTOGRAM_NONE, label: 'copies_link_none', first: true };
+  const noLink = { value: NO_COLUMN, label: 'copies_link_none', first: true };
   defineTableBlock(
     PICTOGRAM_TYPE,
     (block) => ({
@@ -1065,7 +1066,7 @@ export function defineTableBlocks() {
         {
           type: CHART_COLUMN_FIELD,
           name: 'SIZES',
-          special: { value: PIE_COUNT_ROWS, label: 'pie_count_rows' },
+          special: { value: COUNT_ROWS, label: 'pie_count_rows' },
         },
         { type: 'input_value', name: 'EACH', check: 'Number' },
         {
@@ -1073,17 +1074,14 @@ export function defineTableBlocks() {
           name: 'SHAPE',
           options: PICTOGRAM_SHAPES.map((shape) => [translate(`pictogram_shape_${shape}`), shape]),
         },
-        { type: CHART_COLUMN_FIELD, name: 'EMOJI', value: PICTOGRAM_NONE, special: noLink },
+        { type: CHART_COLUMN_FIELD, name: 'EMOJI', value: NO_COLUMN, special: noLink },
         {
           type: CHART_COLUMN_FIELD,
           name: 'COLOURS',
-          value: PIE_DEFAULT_COLOURS,
-          special: [
-            { value: PIE_DEFAULT_COLOURS, label: 'pie_default_colours', first: true },
-            noLink,
-          ],
+          value: DEFAULT_COLOURS,
+          special: [{ value: DEFAULT_COLOURS, label: 'pie_default_colours', first: true }, noLink],
         },
-        { type: CHART_COLUMN_FIELD, name: 'MATERIAL', value: PICTOGRAM_NONE, special: noLink },
+        { type: CHART_COLUMN_FIELD, name: 'MATERIAL', value: NO_COLUMN, special: noLink },
         { type: 'input_value', name: 'SIZE', check: 'Number' },
         { type: 'input_value', name: 'X', check: 'Number' },
         { type: 'input_value', name: 'Y', check: 'Number' },
@@ -1118,18 +1116,15 @@ export function defineTableBlocks() {
         {
           type: CHART_COLUMN_FIELD,
           name: 'SIZES',
-          special: { value: PIE_COUNT_ROWS, label: 'pie_count_rows' },
+          special: { value: COUNT_ROWS, label: 'pie_count_rows' },
         },
         {
           type: CHART_COLUMN_FIELD,
           name: 'COLOURS',
-          value: PIE_DEFAULT_COLOURS,
-          special: [
-            { value: PIE_DEFAULT_COLOURS, label: 'pie_default_colours', first: true },
-            noLink,
-          ],
+          value: DEFAULT_COLOURS,
+          special: [{ value: DEFAULT_COLOURS, label: 'pie_default_colours', first: true }, noLink],
         },
-        { type: CHART_COLUMN_FIELD, name: 'MATERIAL', value: PICTOGRAM_NONE, special: noLink },
+        { type: CHART_COLUMN_FIELD, name: 'MATERIAL', value: NO_COLUMN, special: noLink },
         {
           type: 'field_dropdown',
           name: 'LAYOUT',
@@ -1172,12 +1167,12 @@ export function defineTableBlocks() {
         {
           type: CHART_COLUMN_FIELD,
           name: 'LABELS',
-          special: { value: PICTOGRAM_NONE, label: 'copies_link_none' },
+          special: { value: NO_COLUMN, label: 'copies_link_none' },
         },
         {
           type: CHART_COLUMN_FIELD,
           name: 'SIZES',
-          special: { value: PIE_COUNT_ROWS, label: 'pie_count_rows' },
+          special: { value: COUNT_ROWS, label: 'pie_count_rows' },
         },
         { type: 'input_value', name: 'COLOR', check: 'Colour' },
         {

@@ -1,42 +1,17 @@
 import { normaliseColourInput } from '../blocks/colourvalidation.js';
-import { chartRows, PIE_COUNT_ROWS } from './chartrows.js';
+import { DEFAULT_COLOURS, EMPTY_COLOUR, paletteColours } from './chartcolours.js';
+import { chartRows, columnDefaults } from './chartrows.js';
 
-export { PIE_COUNT_ROWS };
-export const PIE_DEFAULT_COLOURS = '__default__';
-export const PIE_PALETTE = [
-  '#ef476f',
-  '#118ab2',
-  '#ffd166',
-  '#06d6a0',
-  '#9b5de5',
-  '#f78c6b',
-  '#073b4c',
-];
-export const PIE_EMPTY_COLOUR = '#9ca3af';
 export const MAX_PIE_SLICES = 8;
 export const PIE_RADIUS = 2;
 export const PIE_THICKNESS = 0.6;
 
 const FULL_CIRCLE_SEGMENTS = 64;
 
-export function pieColumnDefaults(specs) {
-  const names = specs.map((spec) => spec?.name).filter((name) => typeof name === 'string');
-  const numeric = specs.find((spec) => ['number', 'money'].includes(spec?.type))?.name;
-  const untyped = specs.slice(1).find((spec) => !spec?.type)?.name;
-  return {
-    LABELS: names[0],
-    SIZES: numeric ?? untyped ?? PIE_COUNT_ROWS,
-    COLOURS: PIE_DEFAULT_COLOURS,
-  };
-}
-
-export function paletteColours(count) {
-  const colours = Array.from({ length: count }, (_, i) => PIE_PALETTE[i % PIE_PALETTE.length]);
-  if (count > 1 && colours[count - 1] === colours[0]) {
-    colours[count - 1] = PIE_PALETTE[count % PIE_PALETTE.length];
-  }
-  return colours;
-}
+export const pieColumnDefaults = (specs) => ({
+  ...columnDefaults(specs),
+  COLOURS: DEFAULT_COLOURS,
+});
 
 // The largest slices keep their table order; the rest, and any row already
 // labelled as other, become one last slice.
@@ -52,15 +27,15 @@ function groupSmallest(slices, label) {
   const value = slices.reduce((sum, slice) => (kept.has(slice) ? sum : sum + slice.value), 0);
   return [
     ...slices.filter((slice) => kept.has(slice)),
-    { label, value, colour: PIE_EMPTY_COLOUR, other: true },
+    { label, value, colour: EMPTY_COLOUR, other: true },
   ];
 }
 
 export function pieSlices(
   table,
-  { labels, sizes, colours = PIE_DEFAULT_COLOURS, other = 'Other' } = {}
+  { labels, sizes, colours = DEFAULT_COLOURS, other = 'Other' } = {}
 ) {
-  const colourColumn = colours === PIE_DEFAULT_COLOURS ? null : colours;
+  const colourColumn = colours === DEFAULT_COLOURS ? null : colours;
   const rows = chartRows(table, {
     labels,
     sizes,

@@ -10,13 +10,10 @@ import { optionValue } from '../runtime/engine/data.js';
 import { addedColumnType } from '../blocks/tableData.js';
 import { tableKey } from '../api/tables.js';
 import { isScreenBoard, SCREEN_BOARD_DEFAULTS } from '../blocks/boardPlacementOptions.js';
-import {
-  PIE_COUNT_ROWS,
-  PIE_DEFAULT_COLOURS,
-  PIE_RADIUS,
-  PIE_THICKNESS,
-} from '../api/piegeometry.js';
-import { PICTOGRAM_EACH, PICTOGRAM_NONE, PICTOGRAM_SIZE } from '../api/pictogramgeometry.js';
+import { DEFAULT_COLOURS } from '../api/chartcolours.js';
+import { COUNT_ROWS, NO_COLUMN } from '../api/chartrows.js';
+import { PIE_RADIUS, PIE_THICKNESS } from '../api/piegeometry.js';
+import { PICTOGRAM_EACH, PICTOGRAM_SIZE } from '../api/pictogramgeometry.js';
 import { BAR_SIZE } from '../api/bargeometry.js';
 import { LINE_CHART_COLOUR, LINE_CHART_SIZE } from '../api/linechartgeometry.js';
 
@@ -81,8 +78,8 @@ export function registerTablesGenerators(javascriptGenerator) {
     return createMesh(block, 'PieChart', [
       `table: ${tableVar(block)}`,
       `labels: ${field('LABELS', '')}`,
-      `sizes: ${field('SIZES', PIE_COUNT_ROWS)}`,
-      `colours: ${field('COLOURS', PIE_DEFAULT_COLOURS)}`,
+      `sizes: ${field('SIZES', COUNT_ROWS)}`,
+      `colours: ${field('COLOURS', DEFAULT_COLOURS)}`,
       `radius: ${value(block, 'RADIUS', String(PIE_RADIUS))}`,
       `thickness: ${value(block, 'THICKNESS', String(PIE_THICKNESS))}`,
       `position: ${getPositionTuple(block)}`,
@@ -95,14 +92,14 @@ export function registerTablesGenerators(javascriptGenerator) {
     return createMesh(block, 'Pictogram', [
       `table: ${tableVar(block)}`,
       `labels: ${field('LABELS', '')}`,
-      `sizes: ${field('SIZES', PIE_COUNT_ROWS)}`,
+      `sizes: ${field('SIZES', COUNT_ROWS)}`,
       `each: ${value(block, 'EACH', String(PICTOGRAM_EACH))}`,
       `shape: ${field('SHAPE', 'cube')}`,
       `layout: ${field('LAYOUT', 'ROW')}`,
       `numbers: ${block.getFieldValue('NUMBERS') !== 'FALSE'}`,
-      `emoji: ${field('EMOJI', PICTOGRAM_NONE)}`,
-      `colours: ${field('COLOURS', PIE_DEFAULT_COLOURS)}`,
-      `material: ${field('MATERIAL', PICTOGRAM_NONE)}`,
+      `emoji: ${field('EMOJI', NO_COLUMN)}`,
+      `colours: ${field('COLOURS', DEFAULT_COLOURS)}`,
+      `material: ${field('MATERIAL', NO_COLUMN)}`,
       `size: ${value(block, 'SIZE', String(PICTOGRAM_SIZE))}`,
       `position: ${getPositionTuple(block)}`,
       `title: ${value(block, 'TITLE', '""')}`,
@@ -123,9 +120,9 @@ export function registerTablesGenerators(javascriptGenerator) {
     return createMesh(block, 'BarChart', [
       `table: ${tableVar(block)}`,
       `labels: ${field('LABELS', '')}`,
-      `sizes: ${field('SIZES', PIE_COUNT_ROWS)}`,
-      `colours: ${field('COLOURS', PIE_DEFAULT_COLOURS)}`,
-      `material: ${field('MATERIAL', PICTOGRAM_NONE)}`,
+      `sizes: ${field('SIZES', COUNT_ROWS)}`,
+      `colours: ${field('COLOURS', DEFAULT_COLOURS)}`,
+      `material: ${field('MATERIAL', NO_COLUMN)}`,
       `layout: ${field('LAYOUT', 'STACK')}`,
       ...(fixed ? [`scale: ${value(block, 'SCALE', '1')}`] : []),
       `numbers: ${block.getFieldValue('NUMBERS') !== 'FALSE'}`,
@@ -144,7 +141,7 @@ export function registerTablesGenerators(javascriptGenerator) {
     return createMesh(block, 'LineChart', [
       `table: ${tableVar(block)}`,
       `labels: ${field('LABELS', '')}`,
-      `sizes: ${field('SIZES', PIE_COUNT_ROWS)}`,
+      `sizes: ${field('SIZES', COUNT_ROWS)}`,
       `color: ${value(block, 'COLOR', JSON.stringify(LINE_CHART_COLOUR))}`,
       ...(fixed ? [`scale: ${value(block, 'SCALE', '1')}`] : []),
       `numbers: ${block.getFieldValue('NUMBERS') !== 'FALSE'}`,

@@ -1,11 +1,9 @@
 import { expect } from 'chai';
+import { DEFAULT_COLOURS, EMPTY_COLOUR, CHART_PALETTE } from '../api/chartcolours.js';
+import { COUNT_ROWS } from '../api/chartrows.js';
 import {
   labelAnchor,
   MAX_PIE_SLICES,
-  PIE_COUNT_ROWS,
-  PIE_DEFAULT_COLOURS,
-  PIE_EMPTY_COLOUR,
-  PIE_PALETTE,
   percentText,
   pieColumnDefaults,
   pieGeometry,
@@ -44,7 +42,7 @@ export function runPieGeometryTests(flock) {
       });
 
       it('counts rows for each label', function () {
-        const slices = pieSlices(fruit, { labels: 'Fruit', sizes: PIE_COUNT_ROWS });
+        const slices = pieSlices(fruit, { labels: 'Fruit', sizes: COUNT_ROWS });
         expect(slices.map((s) => [s.label, s.value])).to.deep.equal([
           ['Apple', 2],
           ['Banana', 1],
@@ -72,13 +70,17 @@ export function runPieGeometryTests(flock) {
 
       it('uses the default colours unless a colour column is chosen', function () {
         const plain = pieSlices(fruit, { labels: 'Fruit', sizes: 'Count' });
-        expect(plain.map((s) => s.colour)).to.deep.equal(PIE_PALETTE.slice(0, 3));
+        expect(plain.map((s) => s.colour)).to.deep.equal(CHART_PALETTE.slice(0, 3));
         const coloured = pieSlices(fruit, { labels: 'Fruit', sizes: 'Count', colours: 'Colour' });
-        expect(coloured.map((s) => s.colour)).to.deep.equal(['#ff0000', 'yellow', PIE_PALETTE[2]]);
+        expect(coloured.map((s) => s.colour)).to.deep.equal([
+          '#ff0000',
+          'yellow',
+          CHART_PALETTE[2],
+        ]);
       });
 
       it('never gives the last slice the same default colour as the first', function () {
-        const rows = Array.from({ length: PIE_PALETTE.length + 1 }, (_, i) => [`L${i}`, 1]);
+        const rows = Array.from({ length: CHART_PALETTE.length + 1 }, (_, i) => [`L${i}`, 1]);
         const slices = pieSlices({ columns: ['L', 'N'], rows }, { labels: 'L', sizes: 'N' });
         expect(slices.at(-1).colour).to.not.equal(slices[0].colour);
       });
@@ -108,7 +110,7 @@ export function runPieGeometryTests(flock) {
             ['L3', 3],
             ['Other', 3],
           ]);
-          expect(slices.at(-1).colour).to.equal(PIE_EMPTY_COLOUR);
+          expect(slices.at(-1).colour).to.equal(EMPTY_COLOUR);
           expect(slices[0].fraction).to.be.closeTo(9 / 45, 1e-9);
           expect(slices.at(-1).fraction).to.be.closeTo(3 / 45, 1e-9);
         });
@@ -135,13 +137,11 @@ export function runPieGeometryTests(flock) {
             { name: 'Colour', type: 'color' },
             { name: 'Votes', type: 'number' },
           ])
-        ).to.deep.equal({ LABELS: 'Pet', SIZES: 'Votes', COLOURS: PIE_DEFAULT_COLOURS });
+        ).to.deep.equal({ LABELS: 'Pet', SIZES: 'Votes', COLOURS: DEFAULT_COLOURS });
       });
 
       it('counts rows when typed columns have no numbers', function () {
-        expect(pieColumnDefaults([{ name: 'Fruit', type: 'category' }]).SIZES).to.equal(
-          PIE_COUNT_ROWS
-        );
+        expect(pieColumnDefaults([{ name: 'Fruit', type: 'category' }]).SIZES).to.equal(COUNT_ROWS);
       });
 
       it('uses an untyped column for sizes when only some columns have types', function () {
@@ -156,7 +156,7 @@ export function runPieGeometryTests(flock) {
 
       it('uses the second column when columns have no types', function () {
         expect(pieColumnDefaults([{ name: 'A' }, { name: 'B' }]).SIZES).to.equal('B');
-        expect(pieColumnDefaults([{ name: 'A' }]).SIZES).to.equal(PIE_COUNT_ROWS);
+        expect(pieColumnDefaults([{ name: 'A' }]).SIZES).to.equal(COUNT_ROWS);
       });
     });
 
@@ -210,7 +210,7 @@ export function runPieGeometryTests(flock) {
         const { sliceIndex, indices } = pieGeometry([]);
         expect(new Set(sliceIndex)).to.deep.equal(new Set([0]));
         expect(indices.length).to.be.greaterThan(0);
-        expect(PIE_EMPTY_COLOUR).to.match(/^#[0-9a-f]{6}$/);
+        expect(EMPTY_COLOUR).to.match(/^#[0-9a-f]{6}$/);
       });
     });
   });
