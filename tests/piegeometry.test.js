@@ -83,11 +83,47 @@ export function runPieGeometryTests(flock) {
         expect(slices.at(-1).colour).to.not.equal(slices[0].colour);
       });
 
-      it('keeps at most the first slices', function () {
-        const rows = Array.from({ length: MAX_PIE_SLICES + 5 }, (_, i) => [`L${i}`, 1]);
-        const slices = pieSlices({ columns: ['L', 'N'], rows }, { labels: 'L', sizes: 'N' });
-        expect(slices).to.have.length(MAX_PIE_SLICES);
-        expect(slices.at(-1).label).to.equal(`L${MAX_PIE_SLICES - 1}`);
+      describe('more labels than slices', function () {
+        const sliced = (...rows) =>
+          pieSlices({ columns: ['L', 'N'], rows }, { labels: 'L', sizes: 'N' });
+        const values = (slices) => slices.map((s) => [s.label, s.value]);
+        const counts = [1, 9, 8, 2, 7, 6, 5, 4, 3].map((n) => [`L${n}`, n]);
+
+        it('shows every label when they just fit', function () {
+          const slices = sliced(...counts.slice(0, MAX_PIE_SLICES));
+          expect(slices).to.have.length(MAX_PIE_SLICES);
+          expect(slices.some((s) => s.other)).to.equal(false);
+          expect(new Set(slices.slice(0, -1).map((s) => s.colour)).size).to.equal(7);
+        });
+
+        it('keeps the largest in table order and adds up the rest in a grey last slice', function () {
+          const slices = sliced(...counts);
+          expect(values(slices)).to.deep.equal([
+            ['L9', 9],
+            ['L8', 8],
+            ['L7', 7],
+            ['L6', 6],
+            ['L5', 5],
+            ['L4', 4],
+            ['L3', 3],
+            ['Other', 3],
+          ]);
+          expect(slices.at(-1).colour).to.equal(PIE_EMPTY_COLOUR);
+          expect(slices[0].fraction).to.be.closeTo(9 / 45, 1e-9);
+          expect(slices.at(-1).fraction).to.be.closeTo(3 / 45, 1e-9);
+        });
+
+        it('counts later rows of a label before choosing the largest', function () {
+          const slices = sliced(...counts, ['L1', 20]);
+          expect(values(slices)[0]).to.deep.equal(['L1', 21]);
+          expect(values(slices).at(-1)).to.deep.equal(['Other', 5]);
+        });
+
+        it('adds a label already called other to the last slice', function () {
+          const slices = sliced(['other', 50], ...counts);
+          expect(values(slices).at(-1)).to.deep.equal(['Other', 53]);
+          expect(slices).to.have.length(MAX_PIE_SLICES);
+        });
       });
     });
 

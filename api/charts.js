@@ -83,7 +83,10 @@ function pieData(pie) {
 function paintColours(pie, slices) {
   const override = pie.mesh.metadata?.pieColours;
   const colours = slices.length
-    ? slices.map((slice, i) => (override ? override[i % override.length] : slice.colour))
+    ? slices.map((slice, i) => {
+        if (!override || (slice.other && i >= override.length)) return slice.colour;
+        return override[i % override.length];
+      })
     : [PIE_EMPTY_COLOUR];
   return colours.map((c) => flock.BABYLON.Color3.FromHexString(flock.getColorFromString(c)));
 }
@@ -257,9 +260,10 @@ function build(pie) {
     labels: pie.labelColumn,
     sizes: pie.sizes,
     colours: pie.colours,
+    other: translate('pie_other'),
   });
   const key = chartKey(pie, [
-    slices.map((slice) => [slice.label, slice.value, slice.colour]),
+    slices.map((slice) => [slice.label, slice.value, slice.colour, slice.other]),
     pie.radius,
     pie.thickness,
   ]);

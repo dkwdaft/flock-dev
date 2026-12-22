@@ -1665,11 +1665,12 @@ export default {
   chart_titles_NONE_option: 'none',
   copies_scale_UNIT_option: '1 unit =',
   create_pie_chart_tooltip:
-    'Add a 3D pie chart of a table. Each label gets one slice. Its size is the amount from a number column, or from counting rows. It changes when the table changes.',
+    'Add a 3D pie chart of a table. Each label gets one slice. Its size is the amount from a number column, or from counting rows. With more than 8 labels, the smallest are added up in one slice called Other. It changes when the table changes.',
   pie_count_rows: 'count rows',
   pie_default_colours: 'default',
   pie_count_heading: 'Count',
   pie_percent_heading: 'Percent',
+  pie_other: 'Other',
   create_pictogram_tooltip:
     'Add a 3D pictogram of a table. Each label gets a row of icons, one for each amount in "each icon". Icons can show an emoji, a color and a material from columns. It changes when the table changes.',
   pictogram_shape_cube: 'cube',

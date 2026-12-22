@@ -1538,11 +1538,12 @@ export default {
   board_placement_world: 'en el mundo', // ai
   board_placement_screen: 'fijo en la pantalla', // ai
   create_pie_chart_tooltip:
-    'Añade un gráfico circular 3D de una tabla. Cada etiqueta tiene una porción. Su tamaño es la cantidad de una columna de números o de contar filas. Cambia cuando cambia la tabla.', // ai
+    'Añade un gráfico circular 3D de una tabla. Cada etiqueta tiene una porción. Su tamaño es la cantidad de una columna de números o de contar filas. Con más de 8 etiquetas, las más pequeñas se suman en una porción llamada Otros. Cambia cuando cambia la tabla.', // ai
   pie_count_rows: 'contar filas', // ai
   pie_default_colours: 'predeterminados', // ai
   pie_count_heading: 'Cantidad', // ai
   pie_percent_heading: 'Porcentaje', // ai
+  pie_other: 'Otros', // ai
   create_pictogram_tooltip:
     'Añade un pictograma 3D de una tabla. Cada etiqueta tiene una fila de iconos, uno por cada cantidad de "cada icono". Los iconos pueden mostrar un emoji, un color y un material de columnas. Cambia cuando cambia la tabla.', // ai
   pictogram_shape_cube: 'cubo', // ai

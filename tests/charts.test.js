@@ -2,7 +2,12 @@ import { expect } from 'chai';
 import * as Blockly from 'blockly';
 import { compileFlockProject } from './utils/flockCompilerTestUtils.js';
 import { defineTableBlocks } from '../blocks/tables.js';
-import { PIE_COUNT_ROWS, PIE_DEFAULT_COLOURS, PIE_PALETTE } from '../api/piegeometry.js';
+import {
+  PIE_COUNT_ROWS,
+  PIE_DEFAULT_COLOURS,
+  PIE_EMPTY_COLOUR,
+  PIE_PALETTE,
+} from '../api/piegeometry.js';
 import { PICTOGRAM_NONE } from '../api/pictogramgeometry.js';
 import { clusterParts, createLabel, disposeLabel } from '../api/dataLabels.js';
 import {
@@ -134,6 +139,42 @@ export function runChartsTests(flock) {
         ['Cat', '3', '75%'],
         ['Dog', '1', '25%'],
       ]);
+    });
+
+    it('groups the smallest slices as Other, which stays grey for a short colour list', async function () {
+      flock.createTable('Pets', ['Pet', 'Count'], []);
+      for (let n = 9; n > 0; n--) flock.addTableRow('Pets', [`Pet${n}`, n]);
+      const mesh = pie({ table: 'Pets' });
+      const last = () => {
+        const data = mesh.getVerticesData(flock.BABYLON.VertexBuffer.ColorKind);
+        return [...data.slice(-4, -1)].map((v) => Math.round(v * 255));
+      };
+      const cells = [...twin(mesh).querySelectorAll('tbody tr:last-child td')];
+      expect(labels(mesh)).to.have.length(8);
+      expect(cells.map((cell) => cell.textContent)).to.deep.equal(['Other', '3', '7%']);
+      flock.changeColorMesh(mesh, ['#ff0000', '#00ff00']);
+      expect(firstColour(mesh)).to.deep.equal([255, 0, 0]);
+      expect(last()).to.deep.equal(rgb(PIE_EMPTY_COLOUR));
+      flock.deleteTableRow('Pets', 9);
+      await settle();
+      expect(twin(mesh).textContent).to.not.include('Other');
+    });
+
+    it('repaints when an ordinary Other slice becomes the grouped one', async function () {
+      flock.createTable('Pets', ['Pet', 'Count', 'Colour'], [], { Colour: { type: 'color' } });
+      for (let n = 1; n <= 7; n++) flock.addTableRow('Pets', [`Pet${n}`, 10, '#0000ff']);
+      flock.addTableRow('Pets', ['Other', 1, PIE_EMPTY_COLOUR]);
+      flock.addTableRow('Pets', ['Other', 2, PIE_EMPTY_COLOUR]);
+      const mesh = pie({ table: 'Pets', colours: 'Colour' });
+      const last = () => {
+        const data = mesh.getVerticesData(flock.BABYLON.VertexBuffer.ColorKind);
+        return [...data.slice(-4, -1)].map((v) => Math.round(v * 255));
+      };
+      flock.changeColorMesh(mesh, ['#ff0000', '#00ff00']);
+      expect(last()).to.deep.equal([0, 255, 0]);
+      flock.setTableValue('Pets', 9, 'Pet', 'X');
+      await settle();
+      expect(last()).to.deep.equal(rgb(PIE_EMPTY_COLOUR));
     });
 
     it('rounds added-up amounts in the screen reader table', function () {

@@ -2,9 +2,17 @@ import { normaliseColourInput } from '../blocks/colourvalidation.js';
 
 export const PIE_COUNT_ROWS = '__count_rows__';
 export const PIE_DEFAULT_COLOURS = '__default__';
-export const PIE_PALETTE = ['#ef476f', '#118ab2', '#ffd166', '#06d6a0', '#9b5de5', '#f78c6b'];
+export const PIE_PALETTE = [
+  '#ef476f',
+  '#118ab2',
+  '#ffd166',
+  '#06d6a0',
+  '#9b5de5',
+  '#f78c6b',
+  '#073b4c',
+];
 export const PIE_EMPTY_COLOUR = '#9ca3af';
-export const MAX_PIE_SLICES = 30;
+export const MAX_PIE_SLICES = 8;
 export const PIE_RADIUS = 2;
 export const PIE_THICKNESS = 0.6;
 
@@ -45,7 +53,28 @@ export function paletteColours(count) {
   return colours;
 }
 
-export function pieSlices(table, { labels, sizes, colours = PIE_DEFAULT_COLOURS } = {}) {
+// The largest slices keep their table order; the rest, and any row already
+// labelled as other, become one last slice.
+function groupSmallest(slices, label) {
+  if (slices.length <= MAX_PIE_SLICES) return slices;
+  const isOther = (slice) => slice.label.toLowerCase() === label.toLowerCase();
+  const kept = new Set(
+    slices
+      .filter((slice) => !isOther(slice))
+      .sort((a, b) => b.value - a.value)
+      .slice(0, MAX_PIE_SLICES - 1)
+  );
+  const value = slices.reduce((sum, slice) => (kept.has(slice) ? sum : sum + slice.value), 0);
+  return [
+    ...slices.filter((slice) => kept.has(slice)),
+    { label, value, colour: PIE_EMPTY_COLOUR, other: true },
+  ];
+}
+
+export function pieSlices(
+  table,
+  { labels, sizes, colours = PIE_DEFAULT_COLOURS, other = 'Other' } = {}
+) {
   const columns = Array.isArray(table?.columns) ? table.columns.map(String) : [];
   const rows = Array.isArray(table?.rows) ? table.rows : [];
   const labelAt = columnIndex(columns, labels);
@@ -66,7 +95,7 @@ export function pieSlices(table, { labels, sizes, colours = PIE_DEFAULT_COLOURS 
     const slice = byLabel.get(label);
     if (slice) {
       slice.value += value;
-    } else if (byLabel.size < MAX_PIE_SLICES) {
+    } else {
       const colour = colourAt === -1 ? null : normaliseColourInput(String(row[colourAt] ?? ''));
       const entry = { label, value, colour };
       if (typeof raw === 'boolean') entry.ticked = raw;
@@ -74,7 +103,7 @@ export function pieSlices(table, { labels, sizes, colours = PIE_DEFAULT_COLOURS 
     }
   }
 
-  const slices = [...byLabel.values()];
+  const slices = groupSmallest([...byLabel.values()], other);
   const total = slices.reduce((sum, slice) => sum + slice.value, 0);
   const fallback = paletteColours(slices.length);
   let start = 0;

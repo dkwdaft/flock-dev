@@ -4,7 +4,6 @@ import { materialFile } from './tables.js';
 import {
   addAmounts,
   columnIndex,
-  MAX_PIE_SLICES,
   paletteColours,
   PIE_COUNT_ROWS,
   PIE_DEFAULT_COLOURS,
@@ -16,6 +15,7 @@ export const PICTOGRAM_SHAPES = ['cube', 'disc'];
 export const PICTOGRAM_LAYOUTS = ['ROW', 'STACK'];
 export const PICTOGRAM_SIZE = 1;
 export const PICTOGRAM_EACH = 1;
+export const MAX_PICTOGRAM_ROWS = 30;
 export const MAX_ROW_ICONS = 50;
 export const ICON_STEP = 1.2;
 export const ROW_STEP = 1.3;
@@ -55,7 +55,7 @@ export function pictogramRows(
     colours = PIE_DEFAULT_COLOURS,
     material = PICTOGRAM_NONE,
     signed = false,
-    most = MAX_PIE_SLICES,
+    most = MAX_PICTOGRAM_ROWS,
   } = {}
 ) {
   const columns = Array.isArray(table?.columns) ? table.columns.map(String) : [];
