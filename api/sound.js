@@ -78,9 +78,11 @@ function playBufferEverywhere(
   source.connect(gainNode);
 
   let done = false;
+  let detach = () => {};
   const finish = () => {
     if (done) return;
     done = true;
+    detach();
     try {
       source.stop();
     } catch {
@@ -105,7 +107,7 @@ function playBufferEverywhere(
 
   flock.globalSounds.push(soundRef);
   // Not mesh-attached, so nothing else disposes it on unload.
-  flock.onStop(finish, owningSignal);
+  detach = flock.onStop(finish, owningSignal);
   source.start();
 
   if (!loop) {
@@ -794,10 +796,12 @@ export const flockSound = {
     let cleanupDone = false;
     let noteRef;
     let cancelCleanup = () => {};
+    let detach = () => {};
     const doDisconnect = () => {
       if (cleanupDone) return;
       cleanupDone = true;
       cancelCleanup();
+      detach();
       if (flock.globalSounds) {
         const idx = flock.globalSounds.indexOf(noteRef);
         if (idx !== -1) flock.globalSounds.splice(idx, 1);
@@ -823,7 +827,7 @@ export const flockSound = {
       },
     };
     if (flock.globalSounds) flock.globalSounds.push(noteRef);
-    flock.onStop(() => noteRef.stop(), owningSignal);
+    detach = flock.onStop(() => noteRef.stop(), owningSignal);
   },
   midiToFrequency(note) {
     const parsed = Number(note);

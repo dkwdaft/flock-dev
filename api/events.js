@@ -35,19 +35,19 @@ export const flockEvents = {
       flock.events.set(key, observable);
     }
     let observer;
+    let detach;
     if (once) {
       const wrappedHandler = (data) => {
         handler(data);
         observable.remove(observer);
+        detach();
       };
       observer = observable.add(wrappedHandler);
     } else {
       observer = observable.add((data) => handler(data));
     }
 
-    const cleanup = () => observable.remove(observer);
-    signal?.addEventListener('abort', cleanup, { once: true });
-    flock.sectionSignal?.()?.addEventListener('abort', cleanup, { once: true });
+    detach = flock.onStop(() => observable.remove(observer));
   },
   broadcastEvent(eventName, data) {
     const key = eventKey(eventName);
@@ -73,15 +73,10 @@ export const flockEvents = {
       if (a === action && !flock.isPaused()) callback();
     };
 
-    const onStop = (cleanup) => {
-      signal?.addEventListener('abort', cleanup, { once: true });
-      flock.sectionSignal?.()?.addEventListener('abort', cleanup, { once: true });
-    };
-
     if (isReleased) {
       const upObs = flock.inputManager.onActionUpObservable;
       const observer = upObs.add(handler);
-      onStop(() => upObs.remove(observer));
+      flock.onStop(() => upObs.remove(observer));
     } else {
       // "pressed" fires on the down edge and again on each OS auto-repeat tick
       // while held, giving continuous behaviour for held keys.
@@ -89,7 +84,7 @@ export const flockEvents = {
       const repeatObs = flock.inputManager.onActionRepeatObservable;
       const downObserver = downObs.add(handler);
       const repeatObserver = repeatObs.add(handler);
-      onStop(() => {
+      flock.onStop(() => {
         downObs.remove(downObserver);
         repeatObs.remove(repeatObserver);
       });
@@ -108,15 +103,10 @@ export const flockEvents = {
       if (k === key && !flock.isPaused()) callback();
     };
 
-    const onStop = (cleanup) => {
-      signal?.addEventListener('abort', cleanup, { once: true });
-      flock.sectionSignal?.()?.addEventListener('abort', cleanup, { once: true });
-    };
-
     if (isReleased) {
       const upObs = flock.inputManager.onKeyUpObservable;
       const observer = upObs.add(handler);
-      onStop(() => upObs.remove(observer));
+      flock.onStop(() => upObs.remove(observer));
     } else {
       // "pressed" fires on the down edge and again on each OS auto-repeat tick
       // while held, giving continuous behaviour for held keys.
@@ -124,7 +114,7 @@ export const flockEvents = {
       const repeatObs = flock.inputManager.onKeyRepeatObservable;
       const downObserver = downObs.add(handler);
       const repeatObserver = repeatObs.add(handler);
-      onStop(() => {
+      flock.onStop(() => {
         downObs.remove(downObserver);
         repeatObs.remove(repeatObserver);
       });
@@ -144,8 +134,7 @@ export const flockEvents = {
     const unsubscribe = getMicrobitManager().subscribe(variableName, (char) => {
       if (char === eventChar && !flock.isPaused()) callback();
     });
-    signal?.addEventListener('abort', unsubscribe, { once: true });
-    flock.sectionSignal?.()?.addEventListener('abort', unsubscribe, { once: true });
+    flock.onStop(unsubscribe);
   },
   start(action) {
     flock.scene.onBeforeRenderObservable.addOnce(() => flock.whenRunning(action));
@@ -177,7 +166,8 @@ export const flockEvents = {
         pace = flock.makeLoopPacer();
         runLoop();
       });
-    flock.scene.onBeforeRenderObservable.addOnce(begin);
+    const { scene } = flock;
+    scene.onBeforeRenderObservable.addOnce(begin);
     // Handle scene disposal
     const disposeHandler = () => {
       if (isDisposed) {
@@ -185,11 +175,12 @@ export const flockEvents = {
       }
 
       isDisposed = true;
-      flock.scene.onBeforeRenderObservable.removeCallback(begin);
+      scene.onBeforeRenderObservable.removeCallback(begin);
+      scene.onDisposeObservable.remove(disposeObserver);
       pace?.stop();
     };
-    flock.scene.onDisposeObservable.addOnce(disposeHandler);
+    const disposeObserver = scene.onDisposeObservable.addOnce(disposeHandler);
     // Also stop when the owning section unloads, not just on scene disposal.
-    flock.sectionSignal?.()?.addEventListener('abort', disposeHandler, { once: true });
+    flock.onSectionStop(disposeHandler, flock.sectionSignal());
   },
 };

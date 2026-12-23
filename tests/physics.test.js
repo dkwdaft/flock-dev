@@ -292,6 +292,25 @@ export function runPhysicsTests(flock) {
 
       expect(count).to.equal(1);
     });
+
+    it('leaves nothing on the first object once the other is deleted', async function () {
+      const player = await box('touchleakplayer');
+      const coin = await box('touchleakcoin', 10);
+      boxIds.push(player);
+      const mesh = flock.scene.getMeshByName(player);
+      const before = mesh.onDisposeObservable.observers.length;
+
+      await flock.onIntersect(player, coin, {
+        trigger: 'OnIntersectionEnterTrigger',
+        callback: () => {},
+      });
+      expect(mesh.onDisposeObservable.observers.length).to.equal(before + 1);
+
+      flock.scene.getMeshByName(coin).dispose();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(mesh.onDisposeObservable.observers.length).to.equal(before);
+      expect(mesh.actionManager.actions).to.have.length(0);
+    });
   });
 
   describe('falling out of the world @physics', function () {

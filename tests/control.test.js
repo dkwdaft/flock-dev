@@ -1,4 +1,5 @@
 import { expect } from 'chai';
+import { useTrackedRun } from './utils/abortListenerTestUtils.js';
 
 export function runControlTests(flock) {
   describe('Control API @control', function () {
@@ -155,6 +156,50 @@ export function runControlTests(flock) {
         await flock.waitUntil('not a function');
         console.warn = original;
         expect(warnings.length).to.be.greaterThan(0);
+      });
+
+      describe('abort listeners', function () {
+        let run;
+
+        beforeEach(function () {
+          run = useTrackedRun(flock);
+        });
+
+        afterEach(function () {
+          run.restore();
+        });
+
+        it('leaves none behind once waits have finished', async function () {
+          const waits = Array.from({ length: 100 }, () => flock.waitUntil(() => true));
+          expect(run.listeners.size).to.equal(100);
+          flock.scene.render();
+          await Promise.all(waits);
+          expect(run.listeners.size).to.equal(0);
+        });
+
+        it('leaves none behind when the condition throws', async function () {
+          const failure = new Error('bad condition');
+          const wait = flock.waitUntil(() => {
+            throw failure;
+          });
+          flock.scene.render();
+          const error = await wait.catch((e) => e);
+          expect(error).to.equal(failure);
+          expect(run.listeners.size).to.equal(0);
+        });
+
+        it('still rejects a pending wait when the run stops', async function () {
+          let checks = 0;
+          const wait = flock.waitUntil(() => {
+            checks++;
+            return false;
+          });
+          run.controller.abort();
+          const error = await wait.catch((e) => e);
+          expect(error.name).to.equal('AbortError');
+          flock.scene.render();
+          expect(checks).to.equal(0);
+        });
       });
     });
 

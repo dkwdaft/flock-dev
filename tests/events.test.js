@@ -7,6 +7,7 @@ import { defineTextBlocks } from '../blocks/text.js';
 import { defineShapeBlocks } from '../blocks/shapes.js';
 import { defineTransformBlocks } from '../blocks/transform.js';
 import { compileBlocks } from '../runtime/engine/run.js';
+import { useTrackedRun } from './utils/abortListenerTestUtils.js';
 
 export function runEventsTests(flock) {
   describe('Events API @events', function () {
@@ -459,6 +460,21 @@ export function runEventsTests(flock) {
         });
         flock.broadcastEvent('pickup');
         expect(called).to.be.true;
+      });
+
+      it('leaves no Stop listener once a one-time handler has fired', function () {
+        const run = useTrackedRun(flock);
+        try {
+          let calls = 0;
+          flock.onEvent('oneTimeLeak', () => calls++, true);
+          expect(run.listeners.size).to.equal(1);
+          flock.broadcastEvent('oneTimeLeak');
+          flock.broadcastEvent('oneTimeLeak');
+          expect(calls).to.equal(1);
+          expect(run.listeners.size).to.equal(0);
+        } finally {
+          run.restore();
+        }
       });
 
       it('does not call handler when a different event is broadcast', function () {

@@ -1847,9 +1847,10 @@ export const flockMesh = {
             followerMesh.onDisposeObservable.remove(followerDisposed);
             targetMesh.onDisposeObservable.remove(targetDisposed);
             drive.release();
+            detach();
           };
           followerMesh._endFollow = endThisFollow;
-          flock.onSectionStop(() => {
+          const detach = flock.onSectionStop(() => {
             if (followerMesh._endFollow === endThisFollow) endFollow(followerMesh);
           }, __owningSignal);
           resolve();

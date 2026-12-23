@@ -1,4 +1,5 @@
 import { expect } from 'chai';
+import { useTrackedRun } from './utils/abortListenerTestUtils.js';
 
 export function runPrintTextTests(flock) {
   describe('printText function tests', function () {
@@ -89,6 +90,56 @@ export function runPrintTextTests(flock) {
         expect(bg).to.exist;
         done();
       }, 250);
+    });
+
+    describe('Stop listeners', function () {
+      let run;
+
+      beforeEach(function () {
+        run = useTrackedRun(flock);
+      });
+
+      afterEach(function () {
+        run.controller.abort();
+        run.restore();
+      });
+
+      it('are released when the text is cleared', function () {
+        flock.printText({ text: 'one', duration: 0 });
+        flock.printText({ text: 'two', duration: 0 });
+        expect(run.listeners.size).to.equal(2);
+        flock.clearText();
+        expect(run.listeners.size).to.equal(0);
+      });
+
+      it('are released when the text fades out', async function () {
+        this.timeout(5000);
+        flock.printText({ text: 'fades', duration: 0.05 });
+        const deadline = Date.now() + 4000;
+        while (run.listeners.size && Date.now() < deadline) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        expect(run.listeners.size).to.equal(0);
+      });
+
+      it('still remove text when the run stops', function () {
+        flock.printText({ text: 'stopped', duration: 9999 });
+        run.controller.abort();
+        expect(advancedTexture.getControlByName('textBackground')).to.not.exist;
+      });
+
+      it('are released when a subtitle is cleared', function () {
+        const previous = flock.advancedTexture;
+        flock.advancedTexture = advancedTexture;
+        try {
+          flock.showSubtitle('hello');
+          expect(run.listeners.size).to.equal(1);
+          flock.clearSubtitle();
+          expect(run.listeners.size).to.equal(0);
+        } finally {
+          flock.advancedTexture = previous;
+        }
+      });
     });
   });
 }

@@ -51,19 +51,26 @@ export const flockControl = {
         return;
       }
 
+      const stopWaiting = () => {
+        flock.scene?.onBeforeRenderObservable?.remove(observer);
+        signal?.removeEventListener('abort', onAbort);
+      };
+      const onAbort = () => {
+        stopWaiting();
+        reject(flock.makeAbortError());
+      };
       const checkCondition = () => {
         if (signal?.aborted) {
-          flock.scene?.onBeforeRenderObservable?.remove(observer);
-          reject(flock.makeAbortError());
+          onAbort();
           return;
         }
         try {
           if (conditionFunc()) {
-            flock.scene.onBeforeRenderObservable.remove(observer);
+            stopWaiting();
             resolve();
           }
         } catch (error) {
-          flock.scene.onBeforeRenderObservable.remove(observer);
+          stopWaiting();
           reject(error);
         }
       };
@@ -72,14 +79,7 @@ export const flockControl = {
         if (!flock.isPaused()) checkCondition();
       });
 
-      signal?.addEventListener(
-        'abort',
-        () => {
-          flock.scene?.onBeforeRenderObservable?.remove(observer);
-          reject(flock.makeAbortError());
-        },
-        { once: true }
-      );
+      signal?.addEventListener('abort', onAbort);
     });
   },
   createTag(tagName) {

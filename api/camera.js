@@ -101,7 +101,11 @@ export const flockCamera = {
         flockCamera._reapplyCameraBindings(camera);
 
         flock._frameXRFromProjectCamera(camera);
-        flock.onSectionStop(() => flockCamera._detachSectionCamera(camera), __owningSignal);
+        const detach = flock.onSectionStop(
+          () => flockCamera._detachSectionCamera(camera),
+          __owningSignal
+        );
+        camera.onDisposeObservable.addOnce(detach);
         resolve(camera.name);
       });
     });
@@ -805,11 +809,12 @@ export const flockCamera = {
       loop
     );
     target.metadata._cameraGlide = animatable;
-    flock.onSectionStop(() => {
+    const detach = flock.onSectionStop(() => {
       if (target.metadata._cameraGlide === animatable) animatable.stop();
     }, __owningSignal);
     await new Promise((resolve) => {
       animatable.onAnimationEndObservable.add(() => {
+        detach();
         if (target.metadata._cameraGlide === animatable) target.metadata._cameraGlide = null;
         settle();
         resolve();

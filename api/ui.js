@@ -620,11 +620,9 @@ export const flockUI = {
           ctl.dispose();
         }
         unregisterUIControl(textBlockId);
+        detach();
       }, duration * 1000);
-
-      flock.abortController?.signal.addEventListener('abort', () => expireTimer.cancel(), {
-        once: true,
-      });
+      const detach = flock.onStop(() => expireTimer.cancel(), null);
     }
 
     return textBlockId;
@@ -1382,19 +1380,16 @@ export const flockUI = {
               stackPanel.removeControl(bg);
               bg.dispose();
               textBlock.dispose();
+              detach();
               resolve();
             }, duration * 1000);
 
-            flock.abortController?.signal.addEventListener(
-              'abort',
-              () => {
-                sayTimer.cancel();
-                bg.dispose();
-                textBlock.dispose();
-                resolve();
-              },
-              { once: true }
-            );
+            const detach = flock.onStop(() => {
+              sayTimer.cancel();
+              bg.dispose();
+              textBlock.dispose();
+              resolve();
+            }, null);
           } else {
             resolve();
           }
@@ -1472,17 +1467,14 @@ export const flockUI = {
         fadeTimer = flock.freezeAwareTimeout(fadeOut, safeDuration * 1000);
       }
 
-      flock.abortController?.signal.addEventListener(
-        'abort',
-        () => {
-          fadeTimer?.cancel();
-          if (flock.stackPanel) {
-            flock.stackPanel.removeControl(bg);
-            bg.dispose();
-          }
-        },
-        { once: true }
-      );
+      const detach = flock.onStop(() => {
+        fadeTimer?.cancel();
+        if (flock.stackPanel) {
+          flock.stackPanel.removeControl(bg);
+          bg.dispose();
+        }
+      }, null);
+      bg.onDisposeObservable.addOnce(detach);
     } catch (error) {
       console.warn('Unable to print text:', error);
     }
@@ -1632,9 +1624,8 @@ export const flockUI = {
       }
 
       // Clear on run abort so a stale caption never lingers between runs.
-      flock.abortController?.signal.addEventListener('abort', () => flock.clearSubtitle(), {
-        once: true,
-      });
+      const detach = flock.onStop(() => flock.clearSubtitle(), null);
+      panel.onDisposeObservable.addOnce(detach);
     } catch (error) {
       console.warn('Unable to show subtitle:', error);
     }

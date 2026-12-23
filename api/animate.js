@@ -441,7 +441,7 @@ export const flockAnimate = {
         const motion = { animatable, key, home: homeQuat, origin: originQuat, interrupted: false };
         mesh.metadata = mesh.metadata || {};
         mesh.metadata._activeRotate = motion;
-        flock.onSectionStop(() => {
+        const detach = flock.onSectionStop(() => {
           if (mesh.metadata?._activeRotate === motion) interruptMotion(mesh, '_activeRotate');
         }, __owningSignal);
 
@@ -455,6 +455,7 @@ export const flockAnimate = {
         animatable.onAnimationLoopObservable.add(() => drive.teleport());
         animatable.onAnimationEndObservable.add(() => {
           flock.scene.onAfterAnimationsObservable.remove(syncObserver);
+          detach();
           if (mesh.metadata?._activeRotate === motion) mesh.metadata._activeRotate = null;
           if (!motion.interrupted) {
             mesh.rotationQuaternion = (reverse ? homeQuat : targetQuat).clone();
@@ -611,7 +612,7 @@ export const flockAnimate = {
       };
       mesh.metadata = mesh.metadata || {};
       mesh.metadata._activeGlide = motion;
-      flock.onSectionStop(() => {
+      const detach = flock.onSectionStop(() => {
         if (mesh.metadata?._activeGlide === motion) interruptMotion(mesh, '_activeGlide');
       }, __owningSignal);
 
@@ -625,6 +626,7 @@ export const flockAnimate = {
       return new Promise((resolve) => {
         animatable.onAnimationEndObservable.add(() => {
           flock.scene.onAfterAnimationsObservable.remove(syncObserver);
+          detach();
           if (mesh.metadata?._activeGlide === motion) mesh.metadata._activeGlide = null;
           // Snap exactly onto the intended resting position so float drift can't
           // leave the mesh slightly off: the target for a one-way glide, or home for
@@ -935,12 +937,13 @@ export const flockAnimate = {
 
     mesh.metadata = mesh.metadata || {};
     mesh.metadata[activeKey] = animatable;
-    flock.onSectionStop(() => {
+    const detach = flock.onSectionStop(() => {
       if (mesh.metadata?.[activeKey] === animatable) animatable.stop();
     }, __owningSignal);
 
     return new Promise((resolve) => {
       animatable.onAnimationEndObservable.add(() => {
+        detach();
         if (mesh.metadata[activeKey] === animatable) {
           mesh.metadata[activeKey] = null;
         }

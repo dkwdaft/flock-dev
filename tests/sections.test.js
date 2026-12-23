@@ -4,6 +4,7 @@ import { javascriptGenerator } from 'blockly/javascript';
 import { defineGenerators } from '../generators/generators.js';
 import { defineBlocks } from '../blocks/blocks.js';
 import { generateWorkspaceCode } from '../blocks/sectionContainment.js';
+import { trackAbortListeners, useTrackedRun } from './utils/abortListenerTestUtils.js';
 
 export function runSectionsTests(flock) {
   describe('Sections @sections', function () {
@@ -714,6 +715,69 @@ export function runSectionsTests(flock) {
 
       expect(flock.scene.particleSystems).to.not.include(system);
       expect(flock.meshExists(boxId)).to.be.true;
+    });
+  });
+
+  describe('Section listeners @sections', function () {
+    let run;
+
+    beforeEach(function () {
+      run = useTrackedRun(flock);
+    });
+
+    afterEach(function () {
+      run.restore();
+    });
+
+    it('leaves nothing on the run or scene after an unload', async function () {
+      const watchers = flock.scene.onDisposeObservable.observers.length;
+      async function section() {
+        flock.onEvent('sectionLeak', () => {});
+        flock.whenActionEvent('BUTTON1', () => {});
+        flock.whenKeyEvent('a', () => {});
+        flock.forever(async () => {});
+      }
+      for (let i = 0; i < 3; i++) {
+        await flock.loadSection(section);
+        expect(run.listeners.size).to.be.above(0);
+        flock.unloadSection(section);
+        expect(run.listeners.size).to.equal(0);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(flock.scene.onDisposeObservable.observers.length).to.equal(watchers);
+    });
+
+    it('still unloads background work when the run stops', async function () {
+      let calls = 0;
+      async function section() {
+        flock.onEvent('sectionStopLeak', () => calls++);
+      }
+      await flock.loadSection(section);
+      const signal = flock.sectionSignal(section);
+      run.controller.abort();
+      expect(signal.aborted).to.be.true;
+      flock.broadcastEvent('sectionStopLeak');
+      expect(calls).to.equal(0);
+      flock.unloadSection(section);
+    });
+
+    it('releases finished motion while the section stays loaded', async function () {
+      const id = flock.createBox('sectionLeakMover', {
+        width: 1,
+        height: 1,
+        depth: 1,
+        position: [0, 0, 0],
+      });
+      const { signal } = new AbortController();
+      const listeners = trackAbortListeners(signal);
+      const options = { duration: 0.05, __owningSignal: signal };
+      try {
+        await flock.glideTo(id, { x: 2, y: 0, z: 0, ...options });
+        await flock.rotateAnim(id, { x: 0, y: 90, z: 0, ...options });
+        expect(listeners.size).to.equal(0);
+      } finally {
+        flock.dispose(id);
+      }
     });
   });
 

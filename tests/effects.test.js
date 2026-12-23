@@ -379,6 +379,23 @@ export function runEffectsTests(flock) {
         expect(system.metadata.blockKey).to.equal('block-123');
       });
 
+      it('drops the ready entry once the effect exists', async function () {
+        const original = window.setTimeout;
+        const delayed = [];
+        window.setTimeout = (fn, delay, ...args) =>
+          delay === 5000 ? delayed.push(fn) : original(fn, delay, ...args);
+        try {
+          const system = await createEffect('releasedEffect');
+          await Promise.resolve();
+          await Promise.resolve();
+          delayed.forEach((fn) => fn());
+          expect(flock.modelReadyPromises.has(system.name)).to.be.false;
+          expect(await flock.whenModelReady(system.name)).to.equal(system);
+        } finally {
+          window.setTimeout = original;
+        }
+      });
+
       it('freezes particle effects and restores them on resume', async function () {
         const system = await createEffect('frozenEffect');
         const speed = system.updateSpeed;

@@ -2148,10 +2148,11 @@ export const flockPhysics = {
             action
           );
           mesh.actionManager.registerAction(codeAction);
-          flock.onSectionStop(
+          const detach = flock.onSectionStop(
             () => mesh.actionManager?.unregisterAction(codeAction),
             __owningSignal
           );
+          mesh.onDisposeObservable.addOnce(detach);
         }
 
         function registerButtonAction(button, trigger, action) {
@@ -2160,7 +2161,8 @@ export const flockPhysics = {
             OnPickUpTrigger: button.onPointerUpObservable,
           }[trigger] ?? button.onPointerClickObservable;
           const observer = observable.add(action);
-          flock.onSectionStop(() => observable.remove(observer), __owningSignal);
+          const detach = flock.onSectionStop(() => observable.remove(observer), __owningSignal);
+          button.onDisposeObservable.addOnce(detach);
         }
 
         async function executeAction(meshId) {
@@ -2231,14 +2233,16 @@ export const flockPhysics = {
                 stopHitTest = null;
               }
             });
-            flock.abortController?.signal?.addEventListener(
-              'abort',
-              () => {
-                stopHitTest?.();
-                flock.xrHelper?.baseExperience?.onStateChangedObservable?.remove(xrObs);
-              },
-              { once: true }
-            );
+            const stopXR = () => {
+              stopHitTest?.();
+              stopHitTest = null;
+              flock.xrHelper?.baseExperience?.onStateChangedObservable?.remove(xrObs);
+            };
+            const detach = flock.onStop(stopXR, null);
+            target.onDisposeObservable.addOnce(() => {
+              detach();
+              stopXR();
+            });
           }
         } else if (target instanceof flock.GUI.Button) {
           registerButtonAction(target, trigger, async () => await executeAction(target.name));
@@ -2424,14 +2428,20 @@ export const flockPhysics = {
           );
 
           mesh.actionManager.registerAction(action);
-          flock.onSectionStop(() => mesh.actionManager?.unregisterAction(action), __owningSignal);
+          const detach = flock.onSectionStop(
+            () => mesh.actionManager?.unregisterAction(action),
+            __owningSignal
+          );
 
           const otherDisposeObserver = otherMesh.onDisposeObservable.addOnce(() => {
             mesh.actionManager?.unregisterAction(action);
+            mesh.onDisposeObservable.remove(meshDisposeObserver);
+            detach();
           });
 
-          mesh.onDisposeObservable.addOnce(() => {
+          const meshDisposeObserver = mesh.onDisposeObservable.addOnce(() => {
             otherMesh.onDisposeObservable.remove(otherDisposeObserver);
+            detach();
           });
 
           resolve();

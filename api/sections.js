@@ -38,7 +38,13 @@ export const flockSections = {
     if (parentSectionSignal?.aborted) return;
 
     const controller = new AbortController();
-    parentSignal?.addEventListener('abort', () => controller.abort(), { once: true });
+    const abortWithRun = () => controller.abort();
+    parentSignal?.addEventListener('abort', abortWithRun, { once: true });
+    controller.signal.addEventListener(
+      'abort',
+      () => parentSignal?.removeEventListener('abort', abortWithRun),
+      { once: true }
+    );
 
     section.loaded = true;
     section.controller = controller;
@@ -111,35 +117,42 @@ export const flockSections = {
   // sectionSignal() up front if registration completes after a real await, or
   // a late lookup by fn could miss an unload or land on a reload's signal.
   // Use onSectionStop instead for entities scene teardown already handles.
+  // Returns a detach function: call it once the work has finished, or the
+  // closure is kept until Stop.
   onStop(cleanup, signal = flock.sectionSignal()) {
     let called = false;
     const masterSignal = flock.abortController?.signal;
     // Detach from both on whichever fires first, or the other keeps this
     // closure alive on the master signal for the rest of the run.
-    const run = () => {
-      if (called) return;
+    const detach = () => {
       called = true;
       masterSignal?.removeEventListener('abort', run);
       signal?.removeEventListener('abort', run);
+    };
+    const run = () => {
+      if (called) return;
+      detach();
       cleanup();
     };
     if (masterSignal?.aborted || signal?.aborted) {
       run();
-      return;
+      return detach;
     }
     masterSignal?.addEventListener('abort', run, { once: true });
     signal?.addEventListener('abort', run, { once: true });
+    return detach;
   },
 
   // Like onStop, but section-only - for cleanup (e.g. onTrigger's actions)
   // that scene teardown already handles on a full stop.
   onSectionStop(cleanup, signal) {
-    if (!signal) return;
+    if (!signal) return () => {};
     if (signal.aborted) {
       cleanup();
-      return;
+      return () => {};
     }
     signal.addEventListener('abort', cleanup, { once: true });
+    return () => signal.removeEventListener('abort', cleanup);
   },
 
   // Meshes, animation groups, particle systems and GUI controls are swept here by sectionOwner;

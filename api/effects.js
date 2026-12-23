@@ -304,6 +304,12 @@ export const flockEffects = {
     });
 
     flock.modelReadyPromises.set(resultName, particlePromise);
+    particlePromise.finally(() => {
+      setTimeout(() => {
+        if (flock.modelReadyPromises.get(resultName) === particlePromise)
+          flock.modelReadyPromises.delete(resultName);
+      }, 5000);
+    });
     return resultName;
   },
   // Live edit of a running effect's block: apply the new settings in place

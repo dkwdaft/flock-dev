@@ -1,4 +1,5 @@
 import { expect } from 'chai';
+import { useTrackedRun } from './utils/abortListenerTestUtils.js';
 
 export function runSoundTests(flock) {
   describe('Sound playback @sound @slow', function () {
@@ -190,6 +191,55 @@ export function runSoundTests(flock) {
       expect(promise).to.have.property('then');
 
       await promise;
+    });
+  });
+
+  describe('Sound Stop listeners @sound @slow', function () {
+    this.timeout(10000);
+    let run;
+    let boxId;
+
+    beforeEach(function () {
+      boxId = flock.createBox('soundLeakBox', {
+        width: 1,
+        height: 1,
+        depth: 1,
+        position: [0, 0, 0],
+      });
+      run = useTrackedRun(flock);
+    });
+
+    afterEach(function () {
+      flock.stopAllSounds();
+      run.restore();
+      flock.dispose(boxId);
+    });
+
+    const settled = async () => {
+      const deadline = Date.now() + 5000;
+      while (run.listeners.size && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      return run.listeners.size;
+    };
+
+    it('are released when notes finish', async function () {
+      for (let i = 0; i < 3; i++) {
+        await flock.playNotes(boxId, { notes: [60], durations: [0.1] });
+      }
+      expect(await settled()).to.equal(0);
+    });
+
+    it('are released when an everywhere sound is stopped', async function () {
+      flock.playSound('__everywhere__', { soundName: 'test.mp3', loop: true });
+      const deadline = Date.now() + 5000;
+      while (!flock.globalSounds.length && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      expect(flock.globalSounds).to.have.length(1);
+      expect(run.listeners.size).to.be.above(0);
+      flock.stopAllSounds();
+      expect(await settled()).to.equal(0);
     });
   });
 
