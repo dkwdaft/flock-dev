@@ -147,6 +147,12 @@ async function showUpdateNotification() {
 
 console.log('Blockly version:', Blockly.VERSION);
 
+// Saved first, so a project that freezes the page keeps its latest changes.
+function playProject(options) {
+  saveWorkspace(workspace);
+  void executeCode(options);
+}
+
 function registerBlocklyPlayShortcut() {
   const shortcutRegistry = Blockly.ShortcutRegistry.registry;
   const shortcutName = 'flock_play_scene';
@@ -170,7 +176,7 @@ function registerBlocklyPlayShortcut() {
         return false;
       }
       event.preventDefault();
-      void executeCode({ focusCanvas: false });
+      playProject({ focusCanvas: false });
       return true;
     },
   });
@@ -490,7 +496,7 @@ function initializeApp() {
   if (!runCodeButton || !pauseCodeButton || !exportCodeButton || !fileInput) {
     return;
   }
-  runCodeButton.addEventListener('click', executeCode);
+  runCodeButton.addEventListener('click', () => playProject());
   pauseCodeButton.addEventListener('click', () => togglePause({ focusCanvas: true }));
   exportCodeButton.addEventListener('click', () => exportCode(workspace));
   initCapturePanel();
@@ -556,7 +562,7 @@ function initializeApp() {
     // Documented in the Shortcuts panel as Play (accessibility/keyboardui.js);
     // match the visible Play button exactly, including restarting a running scene.
     e.preventDefault();
-    void executeCode();
+    playProject();
   });
   KeyboardDispatcher.on('*', 'Mod+KeyK', (e) => {
     // Matches the Pause button, so it works while editing code as well.
