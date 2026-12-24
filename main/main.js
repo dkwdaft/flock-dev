@@ -67,6 +67,7 @@ import {
   hideBlockHint,
 } from '../ui/blockHint.js';
 import { setProjectLoading } from './projectLoading.js';
+import { lastRunEndedBadly } from './runRecord.js';
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker
@@ -856,10 +857,13 @@ window.onload = async function () {
     event.returnValue = '';
   });
 
+  const endedBadly = lastRunEndedBadly();
+
   (async () => {
     try {
       await flock.initialize();
       KeyboardDispatcher.connect(flock.inputManager);
+      await endedBadly;
 
       // Hide loading screen once Flock is fully initialized
       setTimeout(hideLoadingScreen, 500);
@@ -892,6 +896,9 @@ window.onload = async function () {
     workspace.updateToolbox(toolbox);
   }
 
+  // Before the controls work, so nothing opened meanwhile can be replaced.
+  const runSaved = !(await endedBadly);
+
   initializeApp();
 
   setupFileInput(workspace, executeCode);
@@ -903,6 +910,6 @@ window.onload = async function () {
     import('../ui/sizedebug.js').then((m) => m.initSizeDebug());
   }
 
-  loadWorkspace(workspace, executeCode);
+  loadWorkspace(workspace, executeCode, { runSaved });
   updateSaveButtonState();
 };

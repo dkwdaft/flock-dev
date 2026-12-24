@@ -45,6 +45,7 @@ const AVAILABLE_SUITES = [
   { id: 'camera', name: 'Camera API Tests', pattern: '@camera' },
   { id: 'control', name: 'Control API Tests', pattern: '@control' },
   { id: 'turns', name: 'Script Turns Tests', pattern: '@turns' },
+  { id: 'runrecord', name: 'Run Record Tests', pattern: '@runrecord' },
   { id: 'ifclause', name: 'If Clause Tests', pattern: '@ifclause' },
   { id: 'xr', name: 'XR API Tests', pattern: '@xr' },
   {

@@ -382,7 +382,7 @@ async function readProjectFromHash(encoded) {
 }
 
 // Function to load workspace from various sources
-export async function loadWorkspace(workspace, executeCallback) {
+export async function loadWorkspace(workspace, executeCallback, { runSaved = true } = {}) {
   const urlParams = new URLSearchParams(window.location.search);
   const projectUrl = urlParams.get('project');
   const reset = urlParams.get('reset');
@@ -422,7 +422,7 @@ export async function loadWorkspace(workspace, executeCallback) {
     try {
       const json = parseProjectText(savedState);
       restoringAutosave = true;
-      loadWorkspaceAndExecute(json, workspace, effectiveCallback);
+      loadWorkspaceAndExecute(json, workspace, runSaved ? effectiveCallback : () => {});
     } catch (error) {
       restoringAutosave = false;
       console.error('Error loading autosaved project:', error);

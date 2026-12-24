@@ -36,9 +36,7 @@ async function fetchCalls(page) {
 }
 
 test.describe('Example project loading uses relative bundled asset paths', () => {
-  test('startup, new, dropdown, and execution fallback all fetch relative example paths', async ({
-    page,
-  }) => {
+  test('startup, new and example loading all fetch relative example paths', async ({ page }) => {
     await installFetchRecorder(page);
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await waitForWorkspace(page);
@@ -58,27 +56,6 @@ test.describe('Example project loading uses relative bundled asset paths', () =>
     await page.evaluate(() => window.loadExample('examples/snow_globe.flock'));
     await page.waitForFunction(
       () => (window.__fetchCalls || []).includes('examples/snow_globe.flock'),
-      { timeout: 20000 }
-    );
-
-    await page.evaluate(async () => {
-      const mod = await import('/flock.js');
-      mod.flock.engineReady = true;
-      const originalRunCode = mod.flock.runCode.bind(mod.flock);
-      let failedOnce = false;
-      mod.flock.runCode = async (...args) => {
-        if (!failedOnce) {
-          failedOnce = true;
-          throw new Error('Intentional test execution failure');
-        }
-        return originalRunCode(...args);
-      };
-    });
-
-    await page.locator('#runCodeButton').click();
-    await page.waitForFunction(
-      () =>
-        (window.__fetchCalls || []).filter((call) => call === 'examples/starter.flock').length >= 2,
       { timeout: 20000 }
     );
 

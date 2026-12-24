@@ -22,6 +22,7 @@ import { compileBlocks } from '../runtime/engine/run.js';
 import { showStatus, clearStatus } from '../ui/status.js';
 import { translate } from './translation.js';
 import { isMac } from '../accessibility/keyboardui.js';
+import { startRunRecord } from './runRecord.js';
 
 let isExecuting = false;
 let queuedRun = null;
@@ -35,6 +36,7 @@ export async function executeCode(options = {}) {
   }
 
   isExecuting = true;
+  startRunRecord();
 
   // finally must reset isExecuting: a throw anywhere below must not leave Play
   // permanently disabled.
