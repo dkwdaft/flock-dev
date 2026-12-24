@@ -28,6 +28,19 @@ function dropped(source) {
   return undefined;
 }
 
+// A list with gaps can be far longer than what is in it, so visit only the
+// filled slots. Those before the first gap are already in `copy`.
+function copyFilledSlots(value, length, copy, read) {
+  const start = copy.length;
+  copy.length = length;
+  for (const key of Object.keys(value)) {
+    const index = Number(key);
+    const isItem = Number.isInteger(index) && index >= start && index < length;
+    if (isItem && String(index) === key) copy[index] = read(key);
+  }
+  return copy;
+}
+
 // Reads through property descriptors so getters never run, and defines each
 // copied field so a `__proto__` key stays an ordinary field.
 function copyPlain(value, convert, onAccessor) {
@@ -39,7 +52,10 @@ function copyPlain(value, convert, onAccessor) {
   if (Array.isArray(value)) {
     const length = Object.getOwnPropertyDescriptor(value, 'length').value;
     const copy = [];
-    for (let i = 0; i < length; i++) copy.push(read(String(i)));
+    for (let i = 0; i < length; i++) {
+      if (!Object.hasOwn(value, i)) return copyFilledSlots(value, length, copy, read);
+      copy.push(read(String(i)));
+    }
     return copy;
   }
   const copy = Object.getPrototypeOf(value) === null ? Object.create(null) : {};
@@ -64,7 +80,7 @@ function isPlain(value) {
   return proto === null || proto === Object.prototype;
 }
 
-export function fromHost(value, source, report, depth = 0) {
+export function fromHost(value, source, report, depth = 0, settled = (result) => result) {
   if (!isObjectLike(value)) return value;
   if (typeof value === 'function') return engineFunctions.has(value) ? value : dropped(source);
   if (depth >= MAX_DEPTH) return dropped(source);
@@ -79,7 +95,7 @@ export function fromHost(value, source, report, depth = 0) {
   if (!(value instanceof Promise)) return dropped(source);
   return Promise.prototype.then.call(
     value,
-    (result) => fromHost(result, source, report),
+    (result) => settled(fromHost(result, source, report)),
     (error) => {
       report(error);
       throw halt();

@@ -11,6 +11,10 @@ export const RETURN = { signal: 'return' };
 
 const noop = () => undefined;
 
+// Handlers that set each other off run inside one another; past this depth they
+// wait their turn, so an event that broadcasts itself can't overflow the stack.
+const MAX_NESTED_CALLBACKS = 50;
+
 export const PROCEDURE_DEFINITIONS = new Set([
   'procedures_defnoreturn',
   'procedures_defreturn',
@@ -160,6 +164,8 @@ export class Compiler {
     this.local = passLocalVariableIds(workspace);
     this.loopDepth = 0;
     this.capturingCallbacks = 0;
+    this.nestedCallbacks = 0;
+    this.procedureCalls = 0;
     this.groupParentId = null;
     this.programScope = null;
     this.programFrame = { v: [], p: null };
@@ -326,9 +332,18 @@ export class Compiler {
         for (let i = 0; i < slots.length; i++) {
           frame.v[slots[i]] = fromHost(args[i], 'a callback argument', report);
         }
+        const { turns } = this.rt;
+        const wait = this.nestedCallbacks >= MAX_NESTED_CALLBACKS ? turns.turn() : turns.check();
+        if (wait) await wait;
         for (const hoist of scope.hoists) hoist(frame);
-        if (bodyAsync) await run(frame);
-        else run(frame);
+        let done;
+        this.nestedCallbacks++;
+        try {
+          done = run(frame);
+        } finally {
+          this.nestedCallbacks--;
+        }
+        if (bodyAsync) await done;
         return undefined;
       });
   }
@@ -381,6 +396,10 @@ export class Compiler {
     const resultAsync = result?.async;
     const size = scope.size;
     return async (outer, args) => {
+      if ((this.procedureCalls++ & 15) === 0) {
+        const wait = this.rt.turns.check();
+        if (wait) await wait;
+      }
       const frame = { v: new Array(size), p: outer };
       for (let i = 0; i < paramSlots.length; i++) frame.v[paramSlots[i]] = args[i];
       for (const { slot, initial } of locals) frame.v[slot] = initial;
@@ -406,7 +425,7 @@ export class Compiler {
       this.rt.reportHost(error);
       throw halt();
     }
-    return fromHost(result, name, (error) => this.rt.reportHost(error));
+    return fromHost(result, name, (error) => this.rt.reportHost(error), 0, this.rt.turns.hold);
   }
 
   api(name, argNodes, buildArgs = (values) => values, { awaitResult = false } = {}) {

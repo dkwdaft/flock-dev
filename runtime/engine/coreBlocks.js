@@ -1,8 +1,6 @@
 import { BREAK, CONTINUE, RETURN, Scope, evaluate, node, statement } from './compiler.js';
 import { listIndex, optionValue } from './data.js';
 
-const LOOP_BUDGET_MS = 16;
-
 const COMPARE = {
   EQ: (a, b) => a == b,
   NEQ: (a, b) => a != b,
@@ -75,15 +73,9 @@ function binary(c, block, nameA, nameB, fallback, fn, op) {
   return node.sync(shapes[0](a.run, b.run));
 }
 
-export function loopBudget(rt) {
-  let started = performance.now();
+export function loopCheck(rt) {
   let count = 0;
-  return () => {
-    if ((count++ & 15) !== 0 || performance.now() - started <= LOOP_BUDGET_MS) return null;
-    return new Promise((resolve) => rt.loopYield(resolve)).then(() => {
-      started = performance.now();
-    });
-  };
+  return () => ((count++ & 15) === 0 ? rt.turns.check() : null);
 }
 
 function runner(n) {
@@ -492,7 +484,7 @@ export function registerCoreExecutors(map) {
     const [fromAsync, toAsync, byAsync, bodyAsync] = [from, to, by, body].map(runner);
     const [fromRun, toRun, byRun, bodyRun] = [from, to, by, body].map((n) => n.run);
     return node.async(async (f) => {
-      const tick = loopBudget(c.rt);
+      const tick = loopCheck(c.rt);
       let frame = { v: [undefined], p: f };
       frame.v[slot] = fromAsync ? await fromAsync(frame) : fromRun(frame);
       while (true) {
@@ -529,7 +521,7 @@ export function registerCoreExecutors(map) {
     const bodyAsync = runner(body);
     const bodyRun = body.run;
     return node.async(async (f) => {
-      const tick = loopBudget(c.rt);
+      const tick = loopCheck(c.rt);
       const initial = hasList
         ? source.value.async
           ? await source.value.run(f)

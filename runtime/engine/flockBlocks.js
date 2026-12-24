@@ -1,5 +1,5 @@
 import { BREAK, RETURN, Scope, evaluate, node, sequence, statement } from './compiler.js';
-import { loopBudget } from './coreBlocks.js';
+import { loopCheck } from './coreBlocks.js';
 import { optionValue } from './data.js';
 import { tableKey } from '../../api/tables.js';
 import { meshBlockIdMap, meshMap } from '../../generators/mesh-state.js';
@@ -773,7 +773,7 @@ export function registerFlockExecutors(map) {
     const { setRow, setIndex, body } = result;
     const size = rowScope.size;
     return node.async(async (f) => {
-      const tick = loopBudget(c.rt);
+      const tick = loopCheck(c.rt);
       let frame = { v: new Array(size), p: f };
       for (let counter = 1; counter <= c.apiCall('getTableRowCount', [table.get(f)]); counter++) {
         if (captures) frame = { v: new Array(size), p: f };

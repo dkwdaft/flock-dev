@@ -29,7 +29,7 @@ class SimpleObservable {
   }
 
   notifyObservers(data) {
-    for (const l of this.#listeners) l(data);
+    for (const l of [...this.#listeners]) l(data);
   }
 }
 

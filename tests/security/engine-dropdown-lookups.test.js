@@ -69,7 +69,11 @@ async function runWithStubApi(program) {
   const later = (resolve) => {
     if (!controller.signal.aborted) setTimeout(resolve, 0);
   };
-  rt.loopYield = later;
+  rt.turns = {
+    check: () => new Promise(later),
+    turn: () => new Promise(later),
+    hold: (value) => value,
+  };
   rt.loopPacer = () => later;
   rt.reportHost = () => {};
   rt.reportProject = () => {};

@@ -4,6 +4,9 @@ const MAX_TIMEOUT_MS = 2147483647;
 const LOOP_TICK_MS = 1000 / 60;
 const LOOP_MAX_RUNS_PER_FRAME = 4;
 const LOOP_LONG_RUN_MS = 2 * LOOP_TICK_MS;
+const TURN_MS = 16;
+const FRAME_LATE_MS = 32;
+const NO_FRAME_MS = 100;
 
 export function setFlockReference(ref) {
   flock = ref;
@@ -124,6 +127,101 @@ export const flockFreeze = {
       schedulerYield ? schedulerYield().then(settle, settle) : requestAnimationFrame(settle);
     const held = flock.makeFreezeAwareYield(nativeYield, signal);
     return (callback) => held(guard(callback));
+  },
+  // Shares the browser's time between all of a run's scripts and the page, so
+  // Pause always gets through. Scripts call check() often and await what it
+  // returns, if anything: null while the current turn has time left, otherwise a
+  // promise for a turn of their own. Turns are given in order, one per browser
+  // task, waiting for a frame when the last one is late. None are given while
+  // frozen, or ever again once the run stops.
+  makeScriptTurns(signal) {
+    const { scene, freezeEvents } = flock;
+    const never = new Promise(() => {});
+    const { port1: inbox, port2: outbox } = new MessageChannel();
+    let waiting = [];
+    let next = 0;
+    let turnStart = 0;
+    let turnOpen = false;
+    let scheduled = false;
+    let awaitingFrame = null;
+    let stopped = signal.aborted;
+    let lastFrame = performance.now();
+
+    // Any message arriving means the task that opened the turn has ended.
+    const openTurn = () => {
+      turnStart = performance.now();
+      turnOpen = true;
+      outbox.postMessage('ended');
+    };
+    const schedule = () => {
+      if (scheduled || next === waiting.length || flock.isFrozen()) return;
+      scheduled = true;
+      outbox.postMessage('next');
+    };
+    const frameSeen = () => {
+      lastFrame = performance.now();
+      if (awaitingFrame === null) return;
+      clearTimeout(awaitingFrame);
+      awaitingFrame = null;
+      schedule();
+    };
+    const giveTurn = () => {
+      scheduled = false;
+      if (next === waiting.length || flock.isFrozen()) return;
+      if (performance.now() - lastFrame > FRAME_LATE_MS) {
+        awaitingFrame ??= setTimeout(frameSeen, NO_FRAME_MS);
+        return;
+      }
+      openTurn();
+      const resume = waiting[next];
+      waiting[next++] = undefined;
+      if (next === waiting.length || next > 1000) {
+        waiting = waiting.slice(next);
+        next = 0;
+      }
+      schedule();
+      resume();
+    };
+    const turn = () => {
+      if (stopped) return never;
+      return new Promise((resolve) => {
+        waiting.push(resolve);
+        if (awaitingFrame === null) schedule();
+      });
+    };
+
+    inbox.onmessage = ({ data }) => {
+      turnOpen = false;
+      if (data === 'next') giveTurn();
+    };
+    const frameObserver = scene.onAfterRenderObservable.add(frameSeen);
+    freezeEvents.addEventListener('change', schedule);
+    signal.addEventListener(
+      'abort',
+      () => {
+        stopped = true;
+        waiting = [];
+        next = 0;
+        clearTimeout(awaitingFrame);
+        inbox.close();
+        scene.onAfterRenderObservable.remove(frameObserver);
+        freezeEvents.removeEventListener('change', schedule);
+      },
+      { once: true }
+    );
+
+    return {
+      check() {
+        if (flock._userPaused || stopped) return turn();
+        if (!turnOpen) {
+          openTurn();
+          return null;
+        }
+        return performance.now() - turnStart > TURN_MS ? turn() : null;
+      },
+      turn,
+      hold: (value) => (flock._userPaused ? turn().then(() => value) : value),
+    };
   },
   // Paces a repeating loop (forever, while) to one run per LOOP_TICK_MS of game
   // time, so a per-run step like "rotate by 1" covers the same ground at any

@@ -51,7 +51,11 @@ export const flockEvents = {
   },
   broadcastEvent(eventName, data) {
     const key = eventKey(eventName);
-    if (key !== null) flock.events?.get(key)?.notifyObservers(data);
+    if (key === null) return;
+    // A copy, so a handler added by another handler waits for the next broadcast.
+    for (const observer of [...(flock.events?.get(key)?.observers ?? [])]) {
+      if (!observer._willBeUnregistered) observer.callback(data);
+    }
   },
   restartProject() {
     const signal = flock.abortController?.signal;

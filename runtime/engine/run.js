@@ -22,7 +22,7 @@ export function compileBlocks(workspace) {
     api: null,
     signal: null,
     programFrame: null,
-    loopYield: null,
+    turns: null,
     loopPacer: null,
     reportHost: (error) => {
       if (!isBenignAbort(error)) Promise.reject(error);
@@ -75,7 +75,7 @@ export const flockEngine = {
       rt.signal = signal;
       rt.api = this.createWhitelist({ guard });
       this._runningProgram = program;
-      rt.loopYield = flock.makeLoopYield(guard, signal);
+      rt.turns = flock.makeScriptTurns(signal);
       rt.loopPacer = () => {
         const pace = flock.makeLoopPacer(signal);
         return (callback) => pace(guard(callback));
